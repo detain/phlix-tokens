@@ -382,6 +382,9 @@ describe('deriveAccentVars / accent helpers', () => {
     const vars = deriveAccentVars('#f5a524') as Record<string, string>;
     expect(vars['--accent']).toBe('#f5a524');
     expect(vars['--accent-soft']).toBe('rgba(245, 165, 36, 0.14)');
+    // Derivation-engine shape pin (output format), NOT focus-ring contrast
+    // coverage — legibility of every theme's --accent-ring is measured by the
+    // composited-contrast it() in the contrast describe below (S-tokens-04).
     expect(vars['--accent-ring']).toBe('rgba(245, 165, 36, 0.55)');
     // light accent → dark ink contrast (canonical ACCENT_INK_DARK)
     expect(vars['--accent-contrast']).toBe('#2a1804');
@@ -699,9 +702,10 @@ describe('theme parity', () => {
 //   midnight       10.29              9.79             5.05        4.80
 // All eight AA pairs × three themes clear 4.5:1 with margin (lowest =
 // --text-subtle on --surface, midnight 4.80), so the full threshold is
-// asserted everywhere — no large-text 3:1 relaxation required. Daylight's
-// --accent-ring composites to 4.19 / 4.57 / 3.96 over its three light
-// surfaces (≥3:1, its own it() below; the dark blocks assert no ring ratio).
+// asserted everywhere — no large-text 3:1 relaxation required. Every
+// theme's --accent-ring composites to ≥3:1 over its own four surfaces
+// (≥3:1 non-text floor, its all-theme it() below; S-tokens-04 retired the
+// old daylight-only pin that left the dark rings ratio-uncovered).
 // --text-faint measures 1.88–2.29:1 — it is NOT an AA pair: it is pinned with
 // deliberately-inverted assertions (ghost-tier by law; see its it() and the
 // README's decorative-only declaration).
@@ -861,31 +865,28 @@ describe('contrast', () => {
     });
   }
 
-  it('daylight --accent-ring composites to ≥3:1 on the light surfaces (LW-074)', () => {
-    // colors.css:102's comment claims "≥3:1 focus ring on light bg/surface/
-    // surface-2"; nothing ran that math. What the eye sees through a
-    // translucent ring is the alpha composite, so the ratio is measured on
-    // the composite, not the raw rgba.
-    const m = resolveTheme('daylight');
-    const ring = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(m['--accent-ring']);
-    if (!ring) throw new Error(`daylight --accent-ring is not parseable rgba: ${m['--accent-ring']}`);
-    const r = Number(ring[1]);
-    const g = Number(ring[2]);
-    const b = Number(ring[3]);
-    const a = Number(ring[4]);
-    for (const key of ['--bg', '--surface', '--surface-2']) {
-      const surfaceHex = m[key];
-      const s = parseHex(surfaceHex);
-      if (!s) throw new Error(`unparseable daylight ${key}: ${surfaceHex}`);
-      const composite = toHex({
-        r: a * r + (1 - a) * s.r,
-        g: a * g + (1 - a) * s.g,
-        b: a * b + (1 - a) * s.b,
-      });
-      expect(
-        contrastRatio(composite, surfaceHex),
-        `daylight --accent-ring over ${key}`,
-      ).toBeGreaterThanOrEqual(3);
+  it('every theme --accent-ring composites to ≥3:1 over its own surfaces (LW-074, S-tokens-04)', () => {
+    // phlix-tokens-036 (DSYS R-007): colors.css:102's comment claims "≥3:1
+    // focus ring on light bg/surface/surface-2" and this ran that math for
+    // daylight alone — the dark themes carried nothing but the alpha<1 shape
+    // pin, so a palette edit could silently push a dark ring under the WCAG
+    // 2.1 SC 1.4.11 non-text 3:1 floor while every test stayed green. What
+    // the eye sees through a translucent ring is the alpha composite, so the
+    // ratio is measured on the composite (same compositeOver discipline the
+    // S-tokens-03 --accent-soft pairs run — not a second blender) over each
+    // theme's OWN four surfaces. Measured here at the S-tokens-02/-03 final
+    // surfaces (bg / surface / surface-2 / surface-3): nocturne
+    // 3.55/3.53/3.43/3.25, daylight 4.19/4.57/3.96/3.64, midnight
+    // 4.04/4.03/4.00/3.92 — every leg clears 3.0; tightest margin 0.25
+    // (nocturne's rgba(245, 165, 36, 0.55) ring on --surface-3).
+    for (const theme of THEMES) {
+      const m = resolveTheme(theme);
+      for (const key of ['--bg', '--surface', '--surface-2', '--surface-3']) {
+        expect(
+          contrastRatio(compositeOver(m['--accent-ring'], m[key]), m[key]),
+          `${theme} --accent-ring over ${key}`,
+        ).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 

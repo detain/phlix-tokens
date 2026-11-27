@@ -7,6 +7,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- (TOK-S04, focus-ring composited-contrast pins) phlix-tokens-036: the WCAG
+  2.1 SC 1.4.11 ring math ran for daylight alone — and only over bg/surface/
+  surface-2 — while the dark themes' sole ring coverage was the `alpha<1`
+  exact shape pin in the derivation-engine test, a stand-in that stays green
+  through any palette edit that pushes a dark focus ring under the 3:1
+  non-text floor. That it() is replaced by an all-theme pin: every theme's
+  `--accent-ring` is alpha-composited over its OWN bg / `--surface` /
+  `--surface-2` / `--surface-3` with the existing `compositeOver` helper
+  (the same blender the S-tokens-03 `--accent-soft` pairs run — no second
+  implementation) and asserted ≥3:1. Measured floors (bg / surface /
+  surface-2 / surface-3): nocturne 3.55/3.53/3.43/3.25, daylight
+  4.19/4.57/3.96/3.64, midnight 4.04/4.03/4.00/3.92 — honest-green as
+  shipped, tightest margin 0.25 (nocturne on `--surface-3`), so no color
+  value moved and `src/css/colors.css` stays untouched; the contrast
+  describe header no longer announces the dark blocks as ratio-free, and a
+  pointer comment on the derivation-engine shape pin marks it as format-only
+  coverage, not legibility. Test-only step: no shipped source, artifact or
+  test-count change (battery stays 8 files 206 tests).
 - (TOK-S11, selector-twins quote-tolerant dialect shared) phlix-tokens-024:
   `test/selector-twins.test.ts`'s `cssSelectorValues()` carried a test-local
   single-quote-only regex (`\[attr='([^']+)'\]`) while the generator's
