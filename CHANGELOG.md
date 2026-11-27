@@ -90,6 +90,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Comment/doc-only, no behavior or artifact change.
 
 ### Fixed
+- (TOK-S03, contrast matrix) The AA guard now measures the muted text tier on
+  elevated card surfaces and the badge text through the translucent accent
+  wash (phlix-tokens-009). The per-theme contrast block grows from 18 pairs to
+  24: `--text-subtle` on `--surface-2`/`--surface-3` (`.eyebrow` renders it on
+  elevated cards, typography.css:72–79) and `--accent-text` on `--accent-soft`
+  composited over all four surfaces (a module-scope `compositeOver` helper,
+  the same alpha math the `--accent-ring` guard runs inline). Measured before:
+  every theme failed `--surface-3` (nocturne 4.09, daylight 4.07, midnight
+  4.27) and `--surface-2` passed without margin (4.54–4.58); daylight's soft
+  text composite measured 4.29 on `--surface-3`. Values moved to pass:
+  `--text-subtle` lifted nocturne `#918370`→`#9a8c79` (4.09→4.61) and midnight
+  `#897a68`→`#918270` (4.27→4.76), daylight darkened `#746753`→`#6c5f4b`
+  (4.07→4.59 — still strictly lighter per channel than `--text-muted`, but the
+  muted/subtle tiers converge to 4.71 vs 4.59 there because daylight's darkest
+  beige caps muted itself at 4.71 — the structural cost of AA, recorded);
+  daylight `--accent-soft` shifted hue amber-600→amber-300
+  (`rgba(255, 191, 92, 0.12)`) at unchanged alpha, composite floor 4.29→4.61.
+  The dark themes' soft composites passed as shipped (lowest 5.59, nocturne
+  over `--surface-3`); the faint ghost tier and `--accent-ring` are unmoved.
+  Mutation-verified: restoring the old daylight soft value reddens exactly the
+  one composite pair at 4.285; restoring the old nocturne subtle value reddens
+  exactly the pair test and the `resolveTheme` value pin. Rebuilt with the
+  change: `src/tokens.generated.{json,ts}`, `dist/css/colors.css`,
+  `dist/style.css`, `dist/tokens.json`, the JS/CJS bundles (+ maps) and
+  `docs/token-reference.md`. Follow-up doc rows (out of step locks, closeout
+  fold): the README contrast paragraph counts the guarded pairs as "eight"
+  (truth: 24 per theme after this extension); server `ColorsCssParityTest`
+  needs its next-tag re-bless of the `colors.css` sha256 (relay row recorded
+  by the lane).
 - (TOK-S02, contrast matrix) The AA guard now measures the state-role
   foregrounds on elevated surfaces and the ink on the interaction accent
   fills (phlix-tokens-007/-008). `test/tokens.test.ts` extends the per-theme

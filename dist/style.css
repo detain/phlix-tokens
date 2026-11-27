@@ -59,7 +59,7 @@
 
   --text:        #f3ece1;
   --text-muted:  #b8ab98;
-  --text-subtle: #918370;
+  --text-subtle: #9a8c79;   /* lifted from #918370 — AA (≥4.5:1) on bg/surface/-2/-3, guarded (phlix-tokens-009) */
   --text-faint:  #544a3f;
   --text-on-accent: var(--accent-contrast);
 
@@ -104,7 +104,7 @@
   --accent:        var(--amber-500);
   --accent-hover:  var(--amber-600);
   --accent-active: var(--amber-700);
-  --accent-soft:   rgba(217, 130, 9, 0.12);
+  --accent-soft:   rgba(255, 191, 92, 0.12);  /* amber-300 tint — --accent-text on this composite clears AA on all four light surfaces (phlix-tokens-009; was amber-600 @ 4.285 on surface-3) */
   --accent-ring:   rgba(146, 77, 16, 0.85);   /* amber-800 @ .85 — ≥3:1 focus ring on light bg/surface/surface-2 */
   --accent-text:   var(--amber-800);          /* amber-800 — AA (≥4.5:1) as foreground text on the light surface */
 
@@ -117,7 +117,7 @@
 
   --text:        #2a2017;
   --text-muted:  #6b5d49;
-  --text-subtle: #746753;
+  --text-subtle: #6c5f4b;   /* darkened from #746753 — AA on bg/surface/-2/-3, guarded (phlix-tokens-009); stays strictly lighter than muted on every surface */
   --text-faint:  #b7a98f;
   --text-on-accent: var(--accent-contrast);
 
@@ -174,7 +174,7 @@
 
   --text:        #ede6da;
   --text-muted:  #a99d8c;
-  --text-subtle: #897a68;
+  --text-subtle: #918270;   /* lifted from #897a68 — AA (≥4.5:1) on bg/surface/-2/-3, guarded (phlix-tokens-009) */
   --text-faint:  #463d33;
   --text-on-accent: var(--accent-contrast);
 

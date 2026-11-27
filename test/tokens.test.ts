@@ -63,6 +63,21 @@ function contrastRatio(hexA: string, hexB: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** Alpha-composite an `rgba(r,g,b,a)` declaration string over a solid hex
+ *  base — what the eye actually sees through a translucent fill (the math the
+ *  --accent-ring guard and the S-tokens-03 --accent-soft pairs run). */
+function compositeOver(rgbaDecl: string, baseHex: string): string {
+  const m = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(rgbaDecl);
+  if (!m) throw new Error(`unparseable rgba composite source: ${rgbaDecl}`);
+  const r = Number(m[1]);
+  const g = Number(m[2]);
+  const b = Number(m[3]);
+  const a = Number(m[4]);
+  const s = parseHex(baseHex);
+  if (!s) throw new Error(`unparseable composite base hex: ${baseHex}`);
+  return toHex({ r: a * r + (1 - a) * s.r, g: a * g + (1 - a) * s.g, b: a * b + (1 - a) * s.b });
+}
+
 /** HSL (h degrees, s/l 0–1) to #rrggbb — input generator for the ink sweep. */
 function hslToHex(h: number, s: number, l: number): string {
   const a = s * Math.min(l, 1 - l);
@@ -211,7 +226,7 @@ describe('tokens object', () => {
   // so phlix-ui and other consumers still resolve them).
   it('keeps the recategorized color names reachable via resolveTheme', () => {
     expect(resolveTheme('nocturne')['--text-muted']).toBe('#b8ab98');
-    expect(resolveTheme('nocturne')['--text-subtle']).toBe('#918370');
+    expect(resolveTheme('nocturne')['--text-subtle']).toBe('#9a8c79');
     expect(resolveTheme('nocturne')['--text-faint']).toBe('#544a3f');
     expect(resolveTheme('nocturne')['--text-on-accent']).toBe('#2a1804');
     // also present on tokens.base (theme-invariant declarations resolved against base)
@@ -700,6 +715,28 @@ describe('theme parity', () => {
 // 5.42) and the new pairs guard them either way. Floors across the extended
 // matrix: state pairs 4.62 (nocturne --error on --surface-3); ink-on-fill
 // 4.83 (daylight --accent-active), ceiling 8.92 (dark hover).
+//
+// Extended 2026-11-27 under S-tokens-03 (phlix-tokens-009): --text-subtle is
+// a real foreground on elevated cards (.eyebrow paints it — typography.css
+// :72-79) but the matrix only measured it on bg/--surface; on --surface-3
+// every theme missed AA (nocturne 4.09, daylight 4.07, midnight 4.27) and
+// --surface-2 passed paper-thin (4.54–4.58). The guard now pins subtle on all
+// four surfaces plus --accent-text on the --accent-soft composite over each —
+// a translucent wash the raw values never faced (daylight's badge text
+// measured 4.29 through the amber-600 tint on --surface-3). The guard moved
+// values: subtle lifted nocturne #918370 → #9a8c79 (4.09 → 4.61) and midnight
+// #897a68 → #918270 (4.27 → 4.76), daylight darkened #746753 → #6c5f4b
+// (4.07 → 4.59, still strictly lighter per channel than --text-muted); the
+// --text-muted/--text-subtle tiers converge on daylight's darkest beige
+// (4.71 vs 4.59 on --surface-3 — muted itself only clears 4.71 there, the
+// structural cost of AA on that ramp). Daylight --accent-soft hue shifted
+// amber-600 → amber-300 at unchanged alpha (composite floor 4.29 → 4.61).
+// Floors across the 24-pair matrix: subtle pairs 4.59 (daylight on
+// --surface-3); soft-composite pairs 4.61 (daylight over --surface-3), lowest
+// dark-theme composite 5.59 (nocturne over --surface-3). The original-pairs
+// table above records 2026-06-28/2026-11-06 authoring numbers — its
+// --text-subtle row predates this lift (post-change bg/--surface range is
+// 5.36–6.12).
 // ---------------------------------------------------------------------------
 describe('contrast', () => {
   const AA = 4.5;
@@ -757,8 +794,8 @@ describe('contrast', () => {
         `${t}: --accent-text on --surface`,
       ).toBeGreaterThanOrEqual(AA);
 
-      // --text-subtle on --bg/--surface — LW-074: measured 4.80–5.43, clears
-      // AA on every shipped surface, so the full threshold is pinned.
+      // --text-subtle on --bg/--surface — LW-074: measured 4.80–5.43 at
+      // authoring; 5.36–6.12 after the S-tokens-03 lift (see header).
       expect(
         contrastRatio(subtle, bg),
         `${t}: --text-subtle on --bg`,
@@ -767,6 +804,28 @@ describe('contrast', () => {
         contrastRatio(subtle, surface),
         `${t}: --text-subtle on --surface`,
       ).toBeGreaterThanOrEqual(AA);
+
+      // phlix-tokens-009 (S-tokens-03): --text-subtle is a real foreground on
+      // the elevated card steps too (.eyebrow paints it), yet only bg and
+      // --surface were pinned — every theme missed AA on --surface-3 before
+      // the values were lifted here.
+      for (const surf of ['--surface-2', '--surface-3']) {
+        expect(
+          contrastRatio(subtle, m[surf]),
+          `${t}: --text-subtle on ${surf}`,
+        ).toBeGreaterThanOrEqual(AA);
+      }
+
+      // phlix-tokens-009 (S-tokens-03): --accent-soft is a translucent tint
+      // painted over the surface before --accent-text rides it (badge/soft
+      // layers); the ratio must be measured through the composite, not on the
+      // bare background. Daylight failed amber-600 wash over --surface-3.
+      for (const surf of ['--bg', '--surface', '--surface-2', '--surface-3']) {
+        expect(
+          contrastRatio(accentText, compositeOver(m['--accent-soft'], m[surf])),
+          `${t}: --accent-text on --accent-soft over ${surf}`,
+        ).toBeGreaterThanOrEqual(AA);
+      }
 
       // phlix-tokens-007 (S-tokens-02): state-role colors are foregrounds on
       // elevated surfaces in real consumers (labels/icons on cards), yet the

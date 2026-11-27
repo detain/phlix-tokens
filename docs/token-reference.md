@@ -41,7 +41,7 @@ _The full resolved map for a page with no `data-*` attributes set (the `:root` b
 | `--surface-glass-strong` | `rgba(20, 16, 11, 0.82)` |
 | `--text` | `#f3ece1` |
 | `--text-muted` | `#b8ab98` |
-| `--text-subtle` | `#918370` |
+| `--text-subtle` | `#9a8c79` |
 | `--text-faint` | `#544a3f` |
 | `--text-on-accent` | `#2a1804` |
 | `--border` | `#2b2419` |
@@ -66,7 +66,7 @@ _The full resolved map for a page with no `data-*` attributes set (the `:root` b
 | `--color-text` | `#f3ece1` |
 | `--color-text-secondary` | `#b8ab98` |
 | `--color-text-muted` | `#b8ab98` |
-| `--color-text-subtle` | `#918370` |
+| `--color-text-subtle` | `#9a8c79` |
 | `--color-primary` | `#f5a524` |
 | `--color-primary-hover` | `#fbab36` |
 | `--color-primary-active` | `#d98209` |
@@ -164,7 +164,7 @@ _Every theme’s full resolved value (inherited `:root` values included) from th
 | `--accent` | `#f5a524` | `#f5a524` | `#f5a524` |
 | `--accent-hover` | `#fbab36` | `#d98209` | `#fbab36` |
 | `--accent-active` | `#d98209` | `#c4760e` | `#d98209` |
-| `--accent-soft` | `rgba(245, 165, 36, 0.14)` | `rgba(217, 130, 9, 0.12)` | `rgba(245, 165, 36, 0.16)` |
+| `--accent-soft` | `rgba(245, 165, 36, 0.14)` | `rgba(255, 191, 92, 0.12)` | `rgba(245, 165, 36, 0.16)` |
 | `--accent-ring` | `rgba(245, 165, 36, 0.55)` | `rgba(146, 77, 16, 0.85)` | `rgba(245, 165, 36, 0.60)` |
 | `--accent-text` | `#f5a524` | `#924d10` | `#f5a524` |
 | `--bg` | `#0b0a08` | `#f7f1e6` | `#000000` |
@@ -175,7 +175,7 @@ _Every theme’s full resolved value (inherited `:root` values included) from th
 | `--surface-glass-strong` | `rgba(20, 16, 11, 0.82)` | `rgba(255, 253, 248, 0.90)` | `rgba(0, 0, 0, 0.85)` |
 | `--text` | `#f3ece1` | `#2a2017` | `#ede6da` |
 | `--text-muted` | `#b8ab98` | `#6b5d49` | `#a99d8c` |
-| `--text-subtle` | `#918370` | `#746753` | `#897a68` |
+| `--text-subtle` | `#9a8c79` | `#6c5f4b` | `#918270` |
 | `--text-faint` | `#544a3f` | `#b7a98f` | `#463d33` |
 | `--text-on-accent` | `#2a1804` | `#2a1804` | `#2a1804` |
 | `--border` | `#2b2419` | `#e3d6c0` | `#211b12` |
@@ -200,7 +200,7 @@ _Every theme’s full resolved value (inherited `:root` values included) from th
 | `--color-text` | `#f3ece1` | `#2a2017` | `#ede6da` |
 | `--color-text-secondary` | `#b8ab98` | `#6b5d49` | `#a99d8c` |
 | `--color-text-muted` | `#b8ab98` | `#6b5d49` | `#a99d8c` |
-| `--color-text-subtle` | `#918370` | `#746753` | `#897a68` |
+| `--color-text-subtle` | `#9a8c79` | `#6c5f4b` | `#918270` |
 | `--color-primary` | `#f5a524` | `#f5a524` | `#f5a524` |
 | `--color-primary-hover` | `#fbab36` | `#d98209` | `#fbab36` |
 | `--color-primary-active` | `#d98209` | `#c4760e` | `#d98209` |
