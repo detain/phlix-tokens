@@ -7,6 +7,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- (TOK-S10, test isolation) `test/build-css.test.mjs` no longer runs the CLI
+  against the real tree: it spawned the real `scripts/build-css.mjs` (whose
+  `__dirname`-relative writes always land in the repo's `dist/`) and patched
+  the damage back with a best-effort `afterAll` backup/restore — a crash or
+  interrupt between the first spawn and the restore left `dist/` mutated, and
+  concurrent runs raced that window (the hazard behind TOK-S15's serial
+  `test:run`). The suite now spawns a byte-identical copy of the shipped
+  script inside an `os.tmpdir()` repo fixture (verbatim `scripts/` copy +
+  `src/css/` + `src/tokens.generated.json`), and every output byte is
+  re-derived from the real `src/`. Isolation is pinned by two whole-`dist/`
+  fingerprints captured at module load before any spawn: a sha256 content
+  fingerprint (convicts byte drift or added/removed files) and a per-file
+  mtime fingerprint (convicts even an idempotent byte-identical rewrite,
+  which `git status` reports clean). Assertions strengthened to match: the
+  inline marker list is pinned, in order, to the real `index.css` `@import`
+  list; every inlined body and every `src/css` file is compared verbatim
+  (the old test spot-checked only `colors.css`); a fixture-output existence
+  guard keeps a no-op spawn from satisfying the isolation pin vacuously.
+  Mutation-verified: pointing the spawns at the real script reddens exactly
+  the mtime half with `git status dist` still empty. No script, shipped
+  byte, or public API change.
 - README "Downstream pins" server bullet (TOK-S21): the "codeload tarball over
   an immutable commit SHA … commit-pinned" claim replaced with the measured
   tag truth — the server's inline `type: package` pin is the `v0.2.3` tag
