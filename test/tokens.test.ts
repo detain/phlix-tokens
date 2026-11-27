@@ -63,6 +63,19 @@ function contrastRatio(hexA: string, hexB: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** HSL (h degrees, s/l 0–1) to #rrggbb — input generator for the ink sweep. */
+function hslToHex(h: number, s: number, l: number): string {
+  const a = s * Math.min(l, 1 - l);
+  const channel = (n: number): string => {
+    const k = (n + h / 30) % 12;
+    const c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(255 * c)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
+
 /** A minimal in-memory TokenTarget for asserting applyTokenAttributes. */
 function makeTarget(): TokenTarget & {
   attrs: Record<string, string>;
@@ -364,6 +377,60 @@ describe('deriveAccentVars / accent helpers', () => {
     const vars = deriveAccentVars('#101010') as Record<string, string>;
     expect(vars['--accent-contrast']).toBe('#fff8ec');
     expect(vars['--accent-contrast']).toBe(ACCENT_INK_LIGHT);
+  });
+
+  // phlix-tokens-001: the old `luminance > 0.45` cutoff disagreed with the
+  // curated inks' true equal-contrast crossover (accent luminance ≈ 0.197), so
+  // every mid-tone accent shipped a failing ink — exactly the state-level hues
+  // the accent picker exposes. The rule now compares both inks' real ratios and
+  // keeps the higher; when both curated inks fail AA (band L≈0.171–0.227), the
+  // #fff/#000 extremes take the text, again by measured ratio.
+  it('state-level hues take the higher-contrast curated ink; both-fail hues take an extreme', () => {
+    const inkOf = (hex: string): string =>
+      (deriveAccentVars(hex) as Record<string, string>)['--accent-contrast'];
+    // Measured at authoring: old rule gave these the LIGHT ink at 2.04–3.10:1
+    // on their own fill; the dark ink measures 5.21–7.91:1 and wins.
+    for (const hex of ['#e8a33d', '#61c073', '#5aa9d6', '#ef5e57']) {
+      expect(inkOf(hex), hex).toBe(ACCENT_INK_DARK);
+      expect(contrastRatio(inkOf(hex), hex), hex).toBeGreaterThanOrEqual(4.5);
+    }
+    // The README's own example: light ink 4.43, dark ink 3.64 — both fail AA,
+    // so the fallback carries it; white (4.68) outranks black (4.49) here.
+    expect(inkOf('#3366ff')).toBe('#ffffff');
+    expect(contrastRatio(inkOf('#3366ff'), '#3366ff')).toBeGreaterThanOrEqual(4.5);
+    // The extremes and pure dark/light fills stay on the curated inks:
+    expect(inkOf('#000000')).toBe(ACCENT_INK_LIGHT);
+    expect(inkOf('#ffffff')).toBe(ACCENT_INK_DARK);
+    expect(inkOf(ACCENT_INK_LIGHT)).toBe(ACCENT_INK_DARK);
+    expect(inkOf(ACCENT_INK_DARK)).toBe(ACCENT_INK_LIGHT);
+  });
+
+  // The whole claim as a sweep: EVERY hue on the wheel, at saturated, muted
+  // and near-neutral ramps, gets an --accent-contrast that measures AA (4.5)
+  // against its own fill — the property the cutoff rule violated.
+  it('hue sweep: every swept accent gets an AA-clearing ink (phlix-tokens-001)', () => {
+    let extremesUsed = 0;
+    let swept = 0;
+    for (let h = 0; h < 360; h += 5) {
+      for (const s of [0, 0.25, 0.5, 0.75, 1]) {
+        for (const l of [0.1, 0.2, 0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7, 0.8, 0.9]) {
+          const hex = hslToHex(h, s, l);
+          const vars = deriveAccentVars(hex) as Record<string, string>;
+          const ink = vars['--accent-contrast'];
+          expect(
+            contrastRatio(ink, hex),
+            `ink ${ink} on accent ${hex} (h=${h} s=${s} l=${l})`,
+          ).toBeGreaterThanOrEqual(4.5);
+          swept++;
+          if (ink === '#ffffff' || ink === '#000000') extremesUsed++;
+        }
+      }
+    }
+    // The sweep is real, and the both-fail fallback arm is exercised, not dead:
+    expect(swept).toBe(360 / 5 * 5 * 11);
+    expect(extremesUsed).toBeGreaterThan(0);
+    // The curated pair still covers the majority of the wheel.
+    expect(extremesUsed).toBeLessThan(swept);
   });
 
   // B2 single-source-of-truth regression guard: the runtime accent-picker path

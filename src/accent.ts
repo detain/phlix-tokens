@@ -116,6 +116,44 @@ function contrastBetween(a: RGB, b: RGB): number {
 }
 
 /**
+ * Readable-ink extremes used when both curated inks fail AA on a fill. At
+ * least one of them always clears 4.5:1 — black fails only below accent
+ * luminance 0.175 and white only above 0.183, disjoint bands — so the ink
+ * `pickAccentInk` returns is always AA-safe.
+ */
+const INK_FALLBACK_LIGHT = '#ffffff';
+const INK_FALLBACK_DARK = '#000000';
+
+/**
+ * Pick the readable ink (text/icon color) for an accent fill: the curated ink
+ * — `ACCENT_INK_DARK` / `ACCENT_INK_LIGHT`, the single source of truth shared
+ * with colors.css `--accent-contrast` — that measures the HIGHER WCAG ratio
+ * against the fill; when BOTH curated inks fail AA, the `#fff`/`#000`
+ * extremes, again chosen by measured ratio (phlix-tokens-001: the old
+ * `luminance > 0.45` cutoff sat far above the inks' true equal-contrast
+ * crossover — accent luminance ≈ 0.197 — so mid-tone accents, exactly the
+ * warning/success/info/error-level hues the accent picker exposes, shipped
+ * inks measuring 2.04–3.10:1; the both-fail band L≈0.171–0.227, e.g. the
+ * README's own #3366ff at 4.43/3.64, now falls back to an extreme).
+ */
+function pickAccentInk(rgb: RGB): string {
+  const darkInk = parseHex(ACCENT_INK_DARK);
+  const lightInk = parseHex(ACCENT_INK_LIGHT);
+  if (!darkInk || !lightInk) {
+    throw new Error('ACCENT_INK_DARK/ACCENT_INK_LIGHT must be parseable hex — this is a source bug');
+  }
+  const darkRatio = contrastBetween(rgb, darkInk);
+  const lightRatio = contrastBetween(rgb, lightInk);
+  if (darkRatio >= WCAG_AA_TEXT || lightRatio >= WCAG_AA_TEXT) {
+    return darkRatio >= lightRatio ? ACCENT_INK_DARK : ACCENT_INK_LIGHT;
+  }
+  return contrastBetween(rgb, { r: 255, g: 255, b: 255 }) >=
+    contrastBetween(rgb, { r: 0, g: 0, b: 0 })
+    ? INK_FALLBACK_LIGHT
+    : INK_FALLBACK_DARK;
+}
+
+/**
  * The continuous form of the colors.css light-block law (`--accent-text:
  * var(--amber-800)` under an amber-500 fill): darken the hue toward black in
  * the same proportional steps `darken` uses until it clears AA against
@@ -157,9 +195,7 @@ export function deriveAccentVars(
 ): Record<string, string> | null {
   const rgb = parseHex(hex);
   if (!rgb) return null;
-  // Single source of truth shared with colors.css `--accent-contrast`; see
-  // ACCENT_INK_DARK / ACCENT_INK_LIGHT above.
-  const contrast = luminance(rgb) > 0.45 ? ACCENT_INK_DARK : ACCENT_INK_LIGHT;
+  const contrast = pickAccentInk(rgb);
   return {
     '--accent': toHex(rgb),
     '--accent-hover': toHex(lighten(rgb, 0.12)),

@@ -89,6 +89,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   enumerations name the docs-generator pure/CLI pair and its test.
   Comment/doc-only, no behavior or artifact change.
 
+### Fixed
+- (TOK-S01, accent ink) `deriveAccentVars()` no longer chooses `--accent-contrast`
+  from a `luminance > 0.45` cutoff: that threshold sits far above the true
+  equal-contrast crossover of the two curated inks (accent luminance ≈0.197),
+  so every mid-tone accent shipped a failing ink — exactly the warning/
+  success/info/error-level hues the picker exposes (measured on their own
+  fills under the old rule: #e8a33d 2.04, #61c073 2.14, #5aa9d6 2.46, #ef5e57
+  3.10). The rule now compares both curated inks' actual WCAG ratios against
+  the fill and keeps the higher; when neither clears AA (both-fail band
+  L≈0.171–0.227 — e.g. the README's #3366ff at 4.43 light / 3.64 dark) it
+  falls back to the `#fff`/`#000` extremes, and at least one of those always
+  clears 4.5:1 because the bands where black, respectively white, fail
+  (L < 0.175, L > 0.183) are disjoint. The default amber and the pure
+  black/white accents keep their previous inks byte-identical, so the
+  `--accent-contrast` single-source pin against `src/css/colors.css` is
+  unmoved. Tests: state-level hue pins plus a 3,960-point
+  hue/saturation/lightness sweep asserting the returned ink clears AA on its
+  own fill, with the extreme-ink fallback arm proven exercised (and proven a
+  minority of the sweep). Mutation-verified: restoring the 0.45 cutoff, or
+  dropping the fallback arm, each reddens exactly the two new tests.
+  `dist/phlix-tokens.js`/`.cjs` (+ maps) rebuilt.
+
 ## [0.2.3] - 2026-11-06
 
 ### Changed

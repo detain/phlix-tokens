@@ -948,7 +948,22 @@ function g(e, t) {
 	let n = l(e), r = l(t);
 	return (Math.max(n, r) + .05) / (Math.min(n, r) + .05);
 }
-function _(e) {
+var _ = "#ffffff", v = "#000000";
+function y(e) {
+	let t = r(u), n = r(d);
+	if (!t || !n) throw Error("ACCENT_INK_DARK/ACCENT_INK_LIGHT must be parseable hex — this is a source bug");
+	let i = g(e, t), a = g(e, n);
+	return i >= m || a >= m ? i >= a ? u : d : g(e, {
+		r: 255,
+		g: 255,
+		b: 255
+	}) >= g(e, {
+		r: 0,
+		g: 0,
+		b: 0
+	}) ? _ : v;
+}
+function b(e) {
 	let t = r(p);
 	if (!t) throw Error("LIGHT_TEXT_REFERENCE must be a parseable hex — this is a source bug");
 	let n = { ...e }, i = 0;
@@ -958,38 +973,38 @@ function _(e) {
 	}
 	return n;
 }
-function v(e, t = "dark") {
+function x(e, t = "dark") {
 	let n = r(e);
 	if (!n) return null;
-	let i = l(n) > .45 ? u : d;
+	let i = y(n);
 	return {
 		"--accent": a(n),
 		"--accent-hover": a(o(n, .12)),
 		"--accent-active": a(s(n, .12)),
 		"--accent-soft": c(n, .14),
 		"--accent-ring": c(n, .55),
-		"--accent-text": a(t === "light" ? _(n) : n),
+		"--accent-text": a(t === "light" ? b(n) : n),
 		"--accent-contrast": i
 	};
 }
 // src/themes.ts
-var y = [
+var S = [
 	"nocturne",
 	"daylight",
 	"midnight"
-], b = ["comfortable", "compact"], x = {
+], C = ["comfortable", "compact"], w = {
 	nocturne: "dark",
 	daylight: "light",
 	midnight: "dark"
-}, S = "nocturne", C = "comfortable", w = "data-theme", T = "data-density", E = "data-reduced-motion";
-function D(e, t) {
+}, T = "nocturne", E = "comfortable", D = "data-theme", O = "data-density", k = "data-reduced-motion";
+function A(e, t) {
 	let n = e ?? (typeof document < "u" ? document.documentElement : null);
 	if (!n) return;
-	n.setAttribute(w, t.theme), n.setAttribute(T, t.density), t.reducedMotion ? n.setAttribute(E, "true") : n.removeAttribute(E);
-	let r = t.accent ? v(t.accent, x[t.theme]) : null;
+	n.setAttribute(D, t.theme), n.setAttribute(O, t.density), t.reducedMotion ? n.setAttribute(k, "true") : n.removeAttribute(k);
+	let r = t.accent ? x(t.accent, w[t.theme]) : null;
 	if (r) for (let [e, t] of Object.entries(r)) n.style.setProperty(e, t);
 	else for (let e of f) n.style.removeProperty(e);
 }
-export { u as ACCENT_INK_DARK, d as ACCENT_INK_LIGHT, f as ACCENT_KEYS, T as DATA_DENSITY, E as DATA_REDUCED_MOTION, w as DATA_THEME, C as DEFAULT_DENSITY, S as DEFAULT_THEME, b as DENSITIES, p as LIGHT_TEXT_REFERENCE, y as THEMES, x as THEME_SCHEMES, D as applyTokenAttributes, s as darken, v as deriveAccentVars, o as lighten, l as luminance, r as parseHex, n as resolveTheme, c as rgba, a as toHex, e as tokens };
+export { u as ACCENT_INK_DARK, d as ACCENT_INK_LIGHT, f as ACCENT_KEYS, O as DATA_DENSITY, k as DATA_REDUCED_MOTION, D as DATA_THEME, E as DEFAULT_DENSITY, T as DEFAULT_THEME, C as DENSITIES, p as LIGHT_TEXT_REFERENCE, S as THEMES, w as THEME_SCHEMES, A as applyTokenAttributes, s as darken, x as deriveAccentVars, o as lighten, l as luminance, r as parseHex, n as resolveTheme, c as rgba, a as toHex, e as tokens };
 
 //# sourceMappingURL=phlix-tokens.js.map
