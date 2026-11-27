@@ -22,7 +22,7 @@ _The full resolved map for a page with no `data-*` attributes set (the `:root` b
 | `--amber-400` | `#fbab36` |
 | `--amber-500` | `#f5a524` |
 | `--amber-600` | `#d98209` |
-| `--amber-700` | `#b4610a` |
+| `--amber-700` | `#c4760e` |
 | `--amber-800` | `#924d10` |
 | `--amber-900` | `#783f11` |
 | `--amber-950` | `#441f06` |
@@ -163,7 +163,7 @@ _Every theme’s full resolved value (inherited `:root` values included) from th
 | --- | --- | --- | --- |
 | `--accent` | `#f5a524` | `#f5a524` | `#f5a524` |
 | `--accent-hover` | `#fbab36` | `#d98209` | `#fbab36` |
-| `--accent-active` | `#d98209` | `#b4610a` | `#d98209` |
+| `--accent-active` | `#d98209` | `#c4760e` | `#d98209` |
 | `--accent-soft` | `rgba(245, 165, 36, 0.14)` | `rgba(217, 130, 9, 0.12)` | `rgba(245, 165, 36, 0.16)` |
 | `--accent-ring` | `rgba(245, 165, 36, 0.55)` | `rgba(146, 77, 16, 0.85)` | `rgba(245, 165, 36, 0.60)` |
 | `--accent-text` | `#f5a524` | `#924d10` | `#f5a524` |
@@ -181,13 +181,13 @@ _Every theme’s full resolved value (inherited `:root` values included) from th
 | `--border` | `#2b2419` | `#e3d6c0` | `#211b12` |
 | `--border-subtle` | `#1d1810` | `#efe6d6` | `#120e09` |
 | `--border-strong` | `#3a3122` | `#d3c2a4` | `#322a1c` |
-| `--error` | `#ef5e57` | `#b53832` | `#ef5e57` |
+| `--error` | `#ef5e57` | `#ad3530` | `#ef5e57` |
 | `--error-bg` | `rgba(239, 94, 87, 0.14)` | `rgba(195, 60, 54, 0.10)` | `rgba(239, 94, 87, 0.16)` |
-| `--success` | `#61c073` | `#26743b` | `#61c073` |
+| `--success` | `#61c073` | `#226b37` | `#61c073` |
 | `--success-bg` | `rgba(97, 192, 115, 0.14)` | `rgba(47, 143, 73, 0.10)` | `rgba(97, 192, 115, 0.16)` |
-| `--warning` | `#e8a33d` | `#9b5309` | `#e8a33d` |
+| `--warning` | `#e8a33d` | `#8e4d09` | `#e8a33d` |
 | `--warning-bg` | `rgba(232, 163, 61, 0.14)` | `rgba(180, 97, 10, 0.10)` | `rgba(232, 163, 61, 0.16)` |
-| `--info` | `#5aa9d6` | `#2d6a91` | `#5aa9d6` |
+| `--info` | `#5aa9d6` | `#2a6388` | `#5aa9d6` |
 | `--info-bg` | `rgba(90, 169, 214, 0.14)` | `rgba(47, 111, 151, 0.10)` | `rgba(90, 169, 214, 0.16)` |
 | `--grain-opacity` | `0.05` | `0.025` | `0.06` |
 | `--vignette` | `rgba(0, 0, 0, 0.55)` | `rgba(74, 55, 20, 0.10)` | `rgba(0, 0, 0, 0.70)` |
@@ -203,16 +203,16 @@ _Every theme’s full resolved value (inherited `:root` values included) from th
 | `--color-text-subtle` | `#918370` | `#746753` | `#897a68` |
 | `--color-primary` | `#f5a524` | `#f5a524` | `#f5a524` |
 | `--color-primary-hover` | `#fbab36` | `#d98209` | `#fbab36` |
-| `--color-primary-active` | `#d98209` | `#b4610a` | `#d98209` |
+| `--color-primary-active` | `#d98209` | `#c4760e` | `#d98209` |
 | `--color-border` | `#2b2419` | `#e3d6c0` | `#211b12` |
 | `--color-border-subtle` | `#1d1810` | `#efe6d6` | `#120e09` |
-| `--color-error` | `#ef5e57` | `#b53832` | `#ef5e57` |
+| `--color-error` | `#ef5e57` | `#ad3530` | `#ef5e57` |
 | `--color-error-bg` | `rgba(239, 94, 87, 0.14)` | `rgba(195, 60, 54, 0.10)` | `rgba(239, 94, 87, 0.16)` |
-| `--color-success` | `#61c073` | `#26743b` | `#61c073` |
+| `--color-success` | `#61c073` | `#226b37` | `#61c073` |
 | `--color-success-bg` | `rgba(97, 192, 115, 0.14)` | `rgba(47, 143, 73, 0.10)` | `rgba(97, 192, 115, 0.16)` |
-| `--color-warning` | `#e8a33d` | `#9b5309` | `#e8a33d` |
+| `--color-warning` | `#e8a33d` | `#8e4d09` | `#e8a33d` |
 | `--color-warning-bg` | `rgba(232, 163, 61, 0.14)` | `rgba(180, 97, 10, 0.10)` | `rgba(232, 163, 61, 0.16)` |
-| `--color-info` | `#5aa9d6` | `#2d6a91` | `#5aa9d6` |
+| `--color-info` | `#5aa9d6` | `#2a6388` | `#5aa9d6` |
 | `--color-info-bg` | `rgba(90, 169, 214, 0.14)` | `rgba(47, 111, 151, 0.10)` | `rgba(90, 169, 214, 0.16)` |
 | `--shadow-1` | `0 1px 2px rgba(0, 0, 0, 0.45)` | `0 1px 2px rgba(74, 55, 20, 0.10)` | `0 1px 2px rgba(0, 0, 0, 0.70)` |
 | `--shadow-2` | `0 4px 14px rgba(0, 0, 0, 0.48)` | `0 4px 14px rgba(74, 55, 20, 0.12)` | `0 4px 14px rgba(0, 0, 0, 0.70)` |

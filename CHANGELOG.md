@@ -90,6 +90,32 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Comment/doc-only, no behavior or artifact change.
 
 ### Fixed
+- (TOK-S02, contrast matrix) The AA guard now measures the state-role
+  foregrounds on elevated surfaces and the ink on the interaction accent
+  fills (phlix-tokens-007/-008). `test/tokens.test.ts` extends the per-theme
+  contrast block from 8 pairs to 18: `--error`/`--success`/`--warning`/
+  `--info` on `--surface-2`/`--surface-3`, and `--text-on-accent` on
+  `--accent-hover`/`--accent-active` (the resting `--accent` fill was already
+  pinned). Values moved where the new pairs failed on disk: daylight's state
+  ramp re-darkened one notch (`#b53832`→`#ad3530`, `#26743b`→`#226b37`,
+  `#9b5309`→`#8e4d09`, `#2d6a91`→`#2a6388`; measured on `--surface-3`
+  4.25–4.33 before, 4.65–4.82 after — clearing the darkest light surface
+  clears bg/surface/surface-2 by monotonicity) and `--amber-700` lifted
+  `#b4610a`→`#c4760e` so the shared ink clears the pressed fill
+  (3.78 → 4.83, luminance 0.247 vs the `#d98209` hover's 0.307 — the press
+  stays darker than the hover). Nocturne/midnight state colors passed the
+  new pairs as shipped (floors 4.62/5.42 on `--surface-3`) and are unmoved;
+  the review-era dark-theme `--error` failure figures predate the 2026-11
+  surface-ramp drift and were re-measured here, not copied. Daylight's
+  `*-bg` tints keep their lighter-than-fg RGBs (README hue-law paragraph).
+  Mutation-verified: restoring the old `--error` reddens the pair at 4.33,
+  restoring the old `--amber-700` reddens the ink pin at 3.78. Rebuilt with
+  the change: `src/tokens.generated.{json,ts}`, `dist/css/colors.css`,
+  `dist/style.css`, `dist/tokens.json`, the JS/CJS bundles (+ maps) and
+  `docs/token-reference.md`. Follow-up doc row (out of step locks, closeout
+  fold): README "State bg tints" quotes the old daylight `--error` hex in
+  its fg-vs-tint example; server `ColorsCssParityTest` needs its next-tag
+  re-bless of the `colors.css` sha256 (relay row recorded by the lane).
 - (TOK-S01, accent ink) `deriveAccentVars()` no longer chooses `--accent-contrast`
   from a `luminance > 0.45` cutoff: that threshold sits far above the true
   equal-contrast crossover of the two curated inks (accent luminance ≈0.197),

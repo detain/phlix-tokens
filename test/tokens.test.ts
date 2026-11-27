@@ -684,6 +684,22 @@ describe('theme parity', () => {
 // --text-faint measures 1.88–2.29:1 — it is NOT an AA pair: it is pinned with
 // deliberately-inverted assertions (ghost-tier by law; see its it() and the
 // README's decorative-only declaration).
+//
+// Extended 2026-11-27 under S-tokens-02 (phlix-tokens-007/-008): each theme
+// now additionally pins the four state-role foregrounds (--error, --success,
+// --warning, --info — live as label/icon colors on elevated cards) on
+// --surface-2/--surface-3, and --text-on-accent on the two interaction fills
+// --accent-hover/--accent-active (the resting --accent fill was already in
+// the eight). The guard moved values to pass: daylight's state ramp
+// re-darkened a notch (measured on surface-3 4.25–4.33 before, 4.65–4.82
+// after) and --amber-700 lifted #b4610a → #c4760e so the ink clears the
+// pressed fill (3.78 → 4.83, still below the #d98209 hover's luminance —
+// the press stays legible). The review-era dark-theme --error figures in the
+// finding (nocturne surface-2/3 4.30/3.84, midnight surface-3 4.40) predate
+// the 2026-11 surface-ramp drift: re-measured on disk they pass (5.16/4.62,
+// 5.42) and the new pairs guard them either way. Floors across the extended
+// matrix: state pairs 4.62 (nocturne --error on --surface-3); ink-on-fill
+// 4.83 (daylight --accent-active), ceiling 8.92 (dark hover).
 // ---------------------------------------------------------------------------
 describe('contrast', () => {
   const AA = 4.5;
@@ -751,6 +767,32 @@ describe('contrast', () => {
         contrastRatio(subtle, surface),
         `${t}: --text-subtle on --surface`,
       ).toBeGreaterThanOrEqual(AA);
+
+      // phlix-tokens-007 (S-tokens-02): state-role colors are foregrounds on
+      // elevated surfaces in real consumers (labels/icons on cards), yet the
+      // eight-pair matrix never measured them against any surface. Pin the
+      // two elevated steps per theme.
+      for (const role of ['--error', '--success', '--warning', '--info']) {
+        for (const surf of ['--surface-2', '--surface-3']) {
+          expect(
+            contrastRatio(m[role], m[surf]),
+            `${t}: ${role} on ${surf}`,
+          ).toBeGreaterThanOrEqual(AA);
+        }
+      }
+
+      // phlix-tokens-008 (S-tokens-02): the ink rides the whole accent ramp.
+      // Button-style :active states paint --accent-active with the same
+      // --text-on-accent the resting --accent pin above already covers; the
+      // interaction steps were unpinned, and daylight's pressed step
+      // (amber-700) measured 3.78:1 with the ink before the S-tokens-02
+      // ramp re-cut.
+      for (const fill of ['--accent-hover', '--accent-active']) {
+        expect(
+          contrastRatio(onAccent, m[fill]),
+          `${t}: --text-on-accent on ${fill}`,
+        ).toBeGreaterThanOrEqual(AA);
+      }
     });
   }
 
