@@ -9,8 +9,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 - Manifest/CI hygiene (TOK-S15): `package.json` gains `"private": true`
   (registry-squat guard — the package is consumed via git tarballs, never
-  published); `engines.node` rises to `">=20.0.0"` (vite 8's own floor; CI runs
-  Node 24 — `>=18` let Node 18 installs pass a build they cannot run);
+  published); `engines.node` rises to `">=20.0.0"` (rounded below vite 8's own
+  `^20.19.0 || >=22.12.0` range; CI runs Node 24 — `>=18` let Node 18 installs
+  pass a build they cannot run);
   `scripts.test:run` now spells `--no-file-parallelism` (the dist-mutating
   build-css tests must not race; CI's `npm run test:run -- --coverage` inherits
   the flag, so `ci.yml` needs no change); `repository.url` carries the full
