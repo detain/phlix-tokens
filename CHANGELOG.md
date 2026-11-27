@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- README "Downstream pins" server bullet (TOK-S21): the "codeload tarball over
+  an immutable commit SHA … commit-pinned" claim replaced with the measured
+  tag truth — the server's inline `type: package` pin is the `v0.2.3` tag
+  archive in both `composer.json` and `composer.lock`, with no commit reference
+  and no dist `shasum`; the peeled commit rides only as
+  `ColorsCssParityTest::TOKENS_COMMIT` for the human reader, while the
+  `COLORS_CSS_SHA256` byte-pin carries the actual guarantee. Block era stamp
+  re-dated to the 2026-11-28 reading. Doc-only, no artifact change.
 - Manifest/CI hygiene (TOK-S15): `package.json` gains `"private": true`
   (registry-squat guard — the package is consumed via git tarballs, never
   published); `engines.node` rises to `">=20.0.0"` (rounded below vite 8's own
