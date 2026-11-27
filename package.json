@@ -1,5 +1,6 @@
 {
   "name": "@phlix/tokens",
+  "private": true,
   "version": "0.2.3",
   "description": "Framework-agnostic design tokens for Phlix — single source of truth for theme tokens; consumed by phlix-ui (windows/tizen via its bundle), with JS/JSON maps prepared for React Native/Roku adoption (not yet migrated). No Vue/Pinia/vue-router.",
   "type": "module",
@@ -23,7 +24,8 @@
   ],
   "files": [
     "dist",
-    "src/css"
+    "src/css",
+    "docs"
   ],
   "scripts": {
     "generate": "node scripts/generate-tokens.mjs",
@@ -32,7 +34,7 @@
     "build": "npm run generate && tsc --noEmit -p tsconfig.json && vite build && tsc --declaration --emitDeclarationOnly -p tsconfig.build.json && node scripts/build-css.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest",
-    "test:run": "vitest run",
+    "test:run": "vitest run --no-file-parallelism",
     "lint": "eslint ."
   },
   "devDependencies": {
@@ -46,11 +48,11 @@
     "vitest": "^5.1.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   },
   "repository": {
     "type": "git",
-    "url": "github:detain/phlix-tokens"
+    "url": "https://github.com/detain/phlix-tokens.git"
   },
   "author": "detain",
   "keywords": [

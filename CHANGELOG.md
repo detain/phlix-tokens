@@ -7,6 +7,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- Manifest/CI hygiene (TOK-S15): `package.json` gains `"private": true`
+  (registry-squat guard — the package is consumed via git tarballs, never
+  published); `engines.node` rises to `">=20.0.0"` (vite 8's own floor; CI runs
+  Node 24 — `>=18` let Node 18 installs pass a build they cannot run);
+  `scripts.test:run` now spells `--no-file-parallelism` (the dist-mutating
+  build-css tests must not race; CI's `npm run test:run -- --coverage` inherits
+  the flag, so `ci.yml` needs no change); `repository.url` carries the full
+  `https://github.com/detain/phlix-tokens.git` instead of the `github:`
+  shorthand; `files` adds `docs/` so the README-linked
+  `docs/token-reference.md` ships in the tarball consumers vendor. No
+  dependency-graph or artifact change.
 - Dependency refresh: eslint 10.15; CI actions bumped to checkout@v7 and
   setup-node@v7; `vite.config.ts` uses `import.meta.dirname` (silences Vite's
   native-config-loader warning). TypeScript stays on 6.0.3: latest 7.0.2 is
