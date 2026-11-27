@@ -141,8 +141,10 @@ The same data is also available as JSON. The document's top-level envelope is
 per-theme resolved maps behind `resolveTheme`:
 
 ```ts
-import data from '@phlix/tokens/tokens.json';
+import data from '@phlix/tokens/tokens.json' with { type: 'json' };
 ```
+
+The `with { type: 'json' }` import attribute is mandatory under Node ESM (without it the load throws `ERR_IMPORT_ATTRIBUTE_MISSING`); bundlers such as Vite accept the bare form too, but the attributed form works on both.
 
 ### Deriving a custom accent
 
