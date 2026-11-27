@@ -146,10 +146,31 @@ function stripComments(css) {
  * Parse a CSS string into an array of { selectors:[], decls:[{prop,value}] }
  * rule blocks. Only flat top-level rules are needed (token files have no nesting
  * besides @import which we skip). Handles comma-separated selector lists.
+ *
+ * The scan below is FLAT and cannot represent at-rule BLOCKS: for
+ * `@media`/`@supports`/`@layer`/`@document`/`@keyframes`/`@font-face` the
+ * brace-pair regex re-syncs on the INNER rules, so an in-scope selector inside
+ * such a block is parsed as if it were top level (silent mis-scope) and an
+ * out-of-scope one vanishes from every artifact (the phlix-tokens-027 drop).
+ * Token stylesheets are contractually flat, so any block at-rule reaching the
+ * parser is a bug — fail loud naming the construct instead of shipping silent
+ * output errors. Bare `@import` STATEMENTS remain a skipped construct (they
+ * carry no block body; test/lib-tokens.test.mjs pins that contract).
  */
-function parseRules(css) {
+const BLOCK_AT_RULE_RE = /@(media|supports|layer|document|keyframes|font-face)\b/i;
+
+function parseRules(css, label = 'stylesheet') {
   const out = [];
   const src = stripComments(css);
+  const at = BLOCK_AT_RULE_RE.exec(src);
+  if (at) {
+    const snippet = src.slice(at.index, at.index + 60).replace(/\s+/g, ' ').trim();
+    throw new Error(
+      `generate-tokens: ${label} contains an @${at[1]} block — the flat token parser ` +
+        `would silently mis-scope or drop its contents (phlix-tokens-027); ` +
+        `token stylesheets must stay flat. Near: "${snippet}"`,
+    );
+  }
   const ruleRe = /([^{}]+)\{([^{}]*)\}/g;
   let m;
   while ((m = ruleRe.exec(src)) !== null) {
@@ -184,7 +205,7 @@ function deriveThemeNames(files) {
   const ordered = [...files].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   for (const file of ordered) {
     if (NON_TOKEN_CSS.has(file.name)) continue;
-    for (const rule of parseRules(file.css)) {
+    for (const rule of parseRules(file.css, `src/css/${file.name}`)) {
       for (const sel of rule.selectors) {
         const m = THEME_SELECTOR_RE.exec(sel);
         if (m && !names.includes(m[2])) names.push(m[2]);
@@ -331,7 +352,7 @@ function buildTokens(files) {
 
   for (const file of ordered) {
     if (NON_TOKEN_CSS.has(file.name)) continue; // index only @imports + has reset rules (no tokens)
-    for (const rule of parseRules(file.css)) {
+    for (const rule of parseRules(file.css, `src/css/${file.name}`)) {
       for (const sel of rule.selectors) {
         const g = classify(sel, themeNames);
         if (!g) {

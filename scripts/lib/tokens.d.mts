@@ -10,7 +10,7 @@
  *
  * This file declares only the surface imported from TYPESCRIPT (test/tokens.test.ts).
  * The module exports more than this — buildTokens, assertNonVacuous, renderJson,
- * renderTs, parseRules, classify, stripComments, resolveMap, deriveThemeNames,
+ * renderTs, classify, stripComments, resolveMap, deriveThemeNames,
  * DENSITY_NAMES, NON_TOKEN_CSS, FILE_FAMILY — consumed by plain-`.mjs` callers
  * (scripts/generate-tokens.mjs, test/generate-tokens.test.mjs) that TypeScript
  * never type-checks. Add a declaration here BEFORE importing any of those from a
@@ -34,3 +34,16 @@ export function resolveValue(
  * generator's single-level `varRe` cannot correctly capture). No-op otherwise.
  */
 export function assertVarFallbackDepth(value: string): void;
+
+/**
+ * Parse a flat CSS string into `{ selectors, decls }` rule blocks (custom
+ * properties only). Throws on any `@media`/`@supports`/`@layer`/`@document`/
+ * `@keyframes`/`@font-face` BLOCK — the flat scan cannot model nesting and
+ * would silently mis-scope or drop its contents (phlix-tokens-027). Bare
+ * `@import` statements are skipped, not thrown. `label` names the source in
+ * the error message.
+ */
+export function parseRules(
+  css: string,
+  label?: string,
+): Array<{ selectors: string[]; decls: Array<{ prop: string; value: string }> }>;

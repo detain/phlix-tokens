@@ -7,6 +7,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- (TOK-S07, parseRules at-rule guard + value-format census) phlix-tokens-027:
+  `parseRules()` in `scripts/lib/tokens.mjs` now throws when a stylesheet
+  contains a block at-rule (`@media`, `@supports`, `@layer`, `@document`,
+  `@keyframes`, `@font-face`) instead of letting the flat `([^{}]+)\{…\}`
+  scan silently re-attribute the nested content to top level or drop it from
+  every artifact; the message names the construct, the file (call sites pass
+  `src/css/<name>`) and the finding id. The run is post-`stripComments`, so
+  the `@font-face` mention inside the typography.css header comment stays
+  invisible, and bare `@import` STATEMENTS keep their pinned skip-not-throw
+  contract (owned by `test/lib-tokens.test.mjs`; `test/tokens.test.ts` adds
+  the carve-out control). `parseRules` gained a declaration in
+  `scripts/lib/tokens.d.mts` (adjacent-by-protocol: the header itself
+  instructs adding one before a `.ts` file imports the export) and the new
+  guard pins live in `test/tokens.test.ts`. Census leg: a value-format census
+  over the shipped `src/tokens.generated.json` classifies every one of its
+  854 string leaves into exactly one shape (hex/rgba/num/dim/clamp/bezier/
+  shadow/stack, counts pinned), pins all hex lowercase, restricts bare
+  numbers to the 15-name unitless roster, enforces role units (space/control/
+  field/gap rem, radius px, dur ms|s, type-scale rem|clamp — an explicit
+  roster because `--text-muted/subtle/faint` are recategorized color roles —
+  tracking em|num, leading num), requires hygiene, asserts
+  `resolveTheme(t)` equals the artifact per theme, and self-proves the
+  classifier with negative controls. A NOTE marks the single-quote-only
+  `[data-theme` scan in the THEME_SCHEMES test as the same
+  silent-invisibility class (quote-tolerant leg rides S-tokens-11). Guard
+  teeth mutation-proven on scratch copies only (strip the throw → the 2
+  throw pins red; plant unitless `--control-h` → 3 census legs red; plant a
+  real `@media` block → the stylesheet control red). `npm run generate`
+  output byte-identical; battery 8 files 193 → 205 tests (+12 new).
 - (TOK-S06, CSS parser fail-loud guard) phlix-tokens-021:
   `buildTokens()` in `scripts/lib/tokens.mjs` no longer silently ignores a
   selector that contains `[data-theme` yet classifies to nothing — a

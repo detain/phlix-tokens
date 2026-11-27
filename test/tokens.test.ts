@@ -521,6 +521,12 @@ describe('deriveAccentVars / accent helpers', () => {
   it('THEME_SCHEMES matches the color-scheme each colors.css block declares', async () => {
     // Dynamic read so the failure names the missing export — a static import
     // of a not-yet-existing binding would break the file's whole link step.
+    // NOTE (S-tokens-07 / phlix-tokens-027): the scan below is single-quote-only
+    // — a `[data-theme="x"]` or unquoted block is INVISIBLE to it, the same
+    // silent-invisibility class the 027 @media guard cures upstream. Near-miss
+    // [data-theme] selectors abort generation in buildTokens (t06 021-guard)
+    // before this test can under-report; the quote-tolerant selector scan rides
+    // the S-tokens-11 selector-twins leg.
     const mod = (await import('../src/index')) as { THEME_SCHEMES?: Record<string, string> };
     expect(mod.THEME_SCHEMES, 'THEME_SCHEMES is not exported').toBeDefined();
     const declared: Record<string, string> = {};
@@ -924,7 +930,7 @@ describe('contrast', () => {
 // test/generate-tokens.test.mjs). The writing CLI now lives in
 // scripts/generate-tokens.mjs with no guard at all and is not imported here.
 // ---------------------------------------------------------------------------
-import { resolveValue, assertVarFallbackDepth } from '../scripts/lib/tokens.mjs';
+import { resolveValue, assertVarFallbackDepth, parseRules } from '../scripts/lib/tokens.mjs';
 
 describe('resolveValue nested-paren handling (B4)', () => {
   it('resolves a one-level nested fallback (supported by varRe)', () => {
@@ -956,5 +962,250 @@ describe('resolveValue nested-paren handling (B4)', () => {
     // a non-var() function with deep nesting is fine — the guard only inspects
     // the part of a var() AFTER its fallback comma.
     expect(() => assertVarFallbackDepth('var(--x, rgba(0,0,0,0.5))')).not.toThrow();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// S-tokens-07 / phlix-tokens-027 — two legs:
+//
+// (1) parseRules at-rule BLOCK guard. The flat `([^{}]+)\{([^{}]*)\}` scan
+// cannot model nesting: content inside @media/@supports/@layer/@document/
+// @keyframes/@font-face is either silently re-attributed to top level (an
+// in-scope inner selector) or silently absent from every artifact (the drop
+// the finding names). Token stylesheets are contractually flat, so the guard
+// in scripts/lib/tokens.mjs throws; bare `@import` STATEMENTS keep their
+// pinned skip contract (test/lib-tokens.test.mjs owns that pin — this file
+// only documents the carve-out side of it).
+//
+// (2) Value-format census over the shipped artifact src/tokens.generated.json:
+// every string leaf must match exactly ONE known value shape, hex must be
+// lowercase CSS hex, unit-bearing roles must carry units, and bare numbers are
+// legal only on an exact unitless roster. The count pins make the census
+// non-vacuous: adding, removing or reshaping any token value reddens here and
+// forces the census (and the intention) to be re-blessed in the same commit.
+// ---------------------------------------------------------------------------
+
+describe('parseRules at-rule block guard (S-tokens-07 / phlix-tokens-027)', () => {
+  it('throws naming the construct for every block at-rule kind', () => {
+    const cases: Array<[string, RegExp]> = [
+      ['@media (min-width: 600px) { :root { --x: 1px } }', /@media/],
+      ['@supports (display: grid) { :root { --x: 1px } }', /@supports/],
+      ['@layer base { :root { --x: 1px } }', /@layer/],
+      ['@document domain(example.org) { :root { --x: 1px } }', /@document/],
+      ['@keyframes fade { from { opacity: 0 } to { opacity: 1 } }', /@keyframes/],
+      ['@font-face { font-family: X; src: url(x.woff2) }', /@font-face/],
+    ];
+    for (const [css, re] of cases) {
+      expect(() => parseRules(css, 'src/css/probe.css'), css).toThrowError(re);
+      expect(() => parseRules(css, 'src/css/probe.css')).toThrowError(/phlix-tokens-027/);
+      expect(() => parseRules(css, 'src/css/probe.css')).toThrowError(/src\/css\/probe\.css/);
+    }
+  });
+
+  it('the throw fires even when the guarded at-rule sits after valid rules', () => {
+    const css = ':root { --a: 1rem }\n.card { --b: 2rem }\n@media print { :root { --a: 0 } }';
+    expect(() => parseRules(css, 'tail.css')).toThrowError(/@media/);
+  });
+
+  it('is invisible to comments (strip-first) and passes flat token CSS shapes', () => {
+    // The typography.css header comment literally mentions @font-face; the
+    // guard runs AFTER stripComments, so documented CSS never convicts it.
+    expect(() => parseRules('/* legacy note: we once used @media here */\n:root { --a: 1px }')).not.toThrow();
+    const rules = parseRules(':root, [data-theme=\'x\'] { --a: 1rem; color: red }');
+    expect(rules).toHaveLength(1);
+    expect(rules[0].selectors).toEqual([':root', "[data-theme='x']"]);
+    expect(rules[0].decls).toEqual([{ prop: '--a', value: '1rem' }]);
+  });
+
+  it('keeps the @import statement carve-out skipped, not thrown', () => {
+    // Mirrors the pinned lib contract in test/lib-tokens.test.mjs: a bare
+    // @import (no block body) must not hit the new throw — it is a statement,
+    // not a nesting construct.
+    expect(() => parseRules('@import "colors.css";')).not.toThrow();
+    expect(parseRules('@import "colors.css";')).toEqual([]);
+  });
+
+  it('the real token stylesheets all pass the guard (non-vacuous control)', () => {
+    // If this reddens, someone added a block at-rule to src/css — either the
+    // generator aborts first (same guard inside parseRules via buildTokens)
+    // or the artifact and this pin both demand a conscious re-bless.
+    const dir = join(__dirname, '..', 'src', 'css');
+    const files = ['colors.css', 'density.css', 'motion.css', 'radius.css', 'shadow.css', 'spacing.css', 'typography.css'];
+    let checked = 0;
+    for (const f of files) {
+      expect(() => parseRules(readFileSync(join(dir, f), 'utf8'), `src/css/${f}`)).not.toThrow();
+      checked++;
+    }
+    expect(checked).toBe(files.length);
+  });
+});
+
+describe('generated token value-format census (S-tokens-07 / phlix-tokens-027)', () => {
+  // The census runs on the SHIPPED artifact — every string leaf in
+  // src/tokens.generated.json (base + per-theme + family maps).
+  type ValueShape = 'hex' | 'rgba' | 'num' | 'dim' | 'clamp' | 'bezier' | 'shadow' | 'stack';
+
+  const HEX_RE = /^#([0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/;
+  const RGBA_RE = /^rgba\([0-9]{1,3}, [0-9]{1,3}, [0-9]{1,3}, (0|0?\.[0-9]{2})\)$/;
+  const NUM_RE = /^-?[0-9]+(\.[0-9]+)?$/;
+  const DIM_RE = /^-?[0-9]+(\.[0-9]+)?(px|rem|em|ms|s|%)$/;
+  const CLAMP_RE = /^clamp\([^(),]+,[^(),]+,[^(),]+\)$/;
+  const BEZIER_RE = /^cubic-bezier\(-?[0-9.]+, -?[0-9.]+, -?[0-9.]+, -?[0-9.]+\)$/;
+  const SHADOW_LAYER =
+    '(?:-?[0-9]+(?:\\.[0-9]+)?(?:px|rem|em)? ){2,3}-?[0-9]+(?:\\.[0-9]+)?(?:px|rem|em)? ' +
+    'rgba\\([0-9]{1,3}, [0-9]{1,3}, [0-9]{1,3}, (?:0|0?\\.[0-9]{2})\\)';
+  const SHADOW_RE = new RegExp('^' + SHADOW_LAYER + '(?:, ' + SHADOW_LAYER + ')*$');
+  const STACK_RE = /^('[^']+'|[A-Za-z][A-Za-z0-9-]*|-{1,2}[a-z][A-Za-z0-9-]*)(, ('[^']+'|[A-Za-z][A-Za-z0-9-]*|-{1,2}[a-z][A-Za-z0-9-]*))*$/;
+
+  const SHAPE_TESTS: Array<[ValueShape, (v: string) => boolean]> = [
+    ['hex', (v) => v === v.toLowerCase() && HEX_RE.test(v)],
+    ['rgba', (v) => RGBA_RE.test(v)],
+    ['num', (v) => NUM_RE.test(v)],
+    ['dim', (v) => DIM_RE.test(v)],
+    ['clamp', (v) => CLAMP_RE.test(v)],
+    ['bezier', (v) => BEZIER_RE.test(v)],
+    ['shadow', (v) => SHADOW_RE.test(v)],
+    ['stack', (v) => STACK_RE.test(v)],
+  ];
+
+  function classifyTokenValue(v: string): ValueShape | null {
+    const hits = SHAPE_TESTS.filter(([, test]) => test(v)).map(([tag]) => tag);
+    return hits.length === 1 ? hits[0] : null;
+  }
+
+  interface Leaf {
+    path: string;
+    key: string;
+    value: string;
+  }
+  const artifact = JSON.parse(
+    readFileSync(join(__dirname, '..', 'src', 'tokens.generated.json'), 'utf8'),
+  ) as Record<string, Record<string, unknown>>;
+  const leaves: Leaf[] = [];
+  (function walk(obj: Record<string, unknown>, path: string) {
+    for (const [k, v] of Object.entries(obj)) {
+      if (typeof v === 'string') leaves.push({ path: `${path}.${k}`, key: k, value: v });
+      else if (v && typeof v === 'object') walk(v as Record<string, unknown>, `${path}.${k}`);
+      else throw new Error(`census: unexpected non-string leaf ${path}.${k}`);
+    }
+  })(artifact, '');
+
+  it('every artifact value matches exactly one known shape — population pinned', () => {
+    const anomalies: string[] = [];
+    const counts: Partial<Record<ValueShape, number>> = {};
+    for (const l of leaves) {
+      const tag = classifyTokenValue(l.value);
+      if (!tag) anomalies.push(`${l.path} = ${JSON.stringify(l.value)}`);
+      else counts[tag] = (counts[tag] ?? 0) + 1;
+    }
+    expect(anomalies, `unclassifiable values: ${anomalies.join(' | ')}`).toEqual([]);
+    // Non-vacuity: these pins ARE the census. Any token added/removed/
+    // reshaped must rotate them in the same commit, consciously.
+    expect(leaves.length).toBe(854);
+    expect(counts).toEqual({
+      hex: 314, rgba: 98, num: 77, dim: 190, clamp: 30, bezier: 20, shadow: 110, stack: 15,
+    });
+  });
+
+  it('hex values are lowercase full-form CSS hex literals', () => {
+    const hexes = leaves.filter((l) => l.value.startsWith('#'));
+    const bad = hexes.filter(
+      (l) => l.value !== l.value.toLowerCase() || !HEX_RE.test(l.value),
+    );
+    expect(bad.map((l) => `${l.path}=${l.value}`), 'uppercase/malformed hex').toEqual([]);
+    expect(hexes.length).toBe(314); // census cannot hide behind an empty filter
+  });
+
+  it('bare numbers are legal ONLY on the exact unitless roster', () => {
+    // Values today proven unitless by role: opacity, zero-space, tracking
+    // normal, leading-* and font-weight aliases. Anything else that decays to
+    // a unitless number (e.g. `--control-h: 40`) reddens here.
+    const UNITLESS_ROSTER = new Set([
+      '--font-bold', '--font-medium', '--font-normal', '--font-semibold',
+      '--fw-bold', '--fw-medium', '--fw-regular', '--fw-semibold',
+      '--grain-opacity', '--leading-normal', '--leading-relaxed',
+      '--leading-snug', '--leading-tight', '--space-0', '--tracking-normal',
+    ]);
+    const nums = leaves.filter((l) => NUM_RE.test(l.value));
+    const off = nums.filter((l) => !UNITLESS_ROSTER.has(l.key));
+    expect(off.map((l) => `${l.path}=${l.value}`), 'unitless values off-roster').toEqual([]);
+    expect(nums.length).toBe(77);
+    expect(new Set(nums.map((l) => l.key)).size).toBe(UNITLESS_ROSTER.size);
+  });
+
+  it('unit-bearing roles carry their required unit or function shape', () => {
+    // TYPE-SCALE names are an explicit roster: --text-muted/subtle/faint/
+    // on-accent are RECATEGORIZED COLOR roles that share the prefix (B1 law)
+    // and are governed by the hex census, not the type-scale law.
+    const TYPE_SCALE_RE = /^--text-(?:2xs|xs|sm|base|md|lg|xl|2xl|3xl|4xl|5xl|hero)$/;
+    const violations: string[] = [];
+    const check = (l: Leaf, ok: boolean, law: string) => {
+      if (!ok) violations.push(`${l.path} = ${JSON.stringify(l.value)} — law: ${law}`);
+    };
+    const unit = (v: string) => /(?:px|rem|em|ms|s|%)$/.exec(v)?.[0];
+    for (const l of leaves) {
+      const k = l.key;
+      if (/^--space-\d+$/.test(k)) {
+        check(l, k === '--space-0' ? NUM_RE.test(l.value) : DIM_RE.test(l.value) && unit(l.value) === 'rem', 'space scales in rem (--space-0 unitless)');
+      } else if (/^--radius-/.test(k)) {
+        check(l, DIM_RE.test(l.value) && unit(l.value) === 'px', 'radius scales in px');
+      } else if (/^--(control|field)-/.test(k) || /-gap$/.test(k)) {
+        check(l, DIM_RE.test(l.value) && unit(l.value) === 'rem', 'control/field/gap scales in rem');
+      } else if (/^--dur-/.test(k)) {
+        check(l, DIM_RE.test(l.value) && (unit(l.value) === 'ms' || unit(l.value) === 's'), 'durations carry ms/s');
+      } else if (TYPE_SCALE_RE.test(k)) {
+        check(l, (DIM_RE.test(l.value) && unit(l.value) === 'rem') || CLAMP_RE.test(l.value), 'text scale is rem or clamp()');
+      } else if (/^--tracking-/.test(k)) {
+        check(l, (DIM_RE.test(l.value) && unit(l.value) === 'em') || NUM_RE.test(l.value), 'tracking is em or unitless');
+      } else if (/^--leading-/.test(k)) {
+        check(l, NUM_RE.test(l.value), 'leading is a unitless ratio');
+      }
+    }
+    expect(violations, `role-unit violations: ${violations.join(' | ')}`).toEqual([]);
+    // Non-vacuity: roles were actually exercised.
+    const exercised = leaves.filter((l) =>
+      /^--space-\d+$/.test(l.key) || /^--radius-/.test(l.key) || /^--(control|field)-/.test(l.key) ||
+      /-gap$/.test(l.key) || /^--dur-/.test(l.key) || TYPE_SCALE_RE.test(l.key) ||
+      /^--tracking-/.test(l.key) || /^--leading-/.test(l.key)).length;
+    expect(exercised).toBe(250);
+  });
+
+  it('artifact hygiene: trimmed, separator-free, paren-balanced, single-spaced', () => {
+    const bad: string[] = [];
+    for (const l of leaves) {
+      const v = l.value;
+      if (v !== v.trim() || v.includes('\n') || v.includes('\t') || v.includes('  ') ||
+          v.includes(';') || v.includes('{') || v.includes('}')) bad.push(l.path);
+      let bal = 0;
+      for (const ch of v) {
+        if (ch === '(') bal++;
+        if (ch === ')') bal--;
+        if (bal < 0) break;
+      }
+      if (bal !== 0) bad.push(`${l.path} (unbalanced parens)`);
+    }
+    expect(bad, `hygiene violations: ${bad.join(' | ')}`).toEqual([]);
+  });
+
+  it('the runtime export equals the artifact per theme (census governs shipped bytes)', () => {
+    for (const t of THEMES) {
+      expect(
+        resolveTheme(t),
+        `resolveTheme('${t}') drifts from tokens.generated.json`,
+      ).toEqual(artifact.themes[t]);
+    }
+  });
+
+  it('the classifier itself has teeth (negative controls)', () => {
+    expect(classifyTokenValue('#FFE')).toBeNull(); // uppercase hex
+    expect(classifyTokenValue('rgba(1,2,3, 0.50)')).toBeNull(); // missing space after comma
+    expect(classifyTokenValue('rgba(1, 2, 3')).toBeNull(); // unbalanced
+    expect(classifyTokenValue('12pxx')).toBeNull(); // malformed unit
+    expect(classifyTokenValue('0 1px 2px rgb(0, 0, 0)')).toBeNull(); // rgb not in the law
+    expect(classifyTokenValue('')).toBeNull();
+    expect(classifyTokenValue('clamp(1rem, calc(1px + 1vw), 3rem)')).toBeNull(); // nested parens
+    expect(classifyTokenValue('clamp(1rem, 2vw, 3rem)')).toBe('clamp');
+    expect(classifyTokenValue('0 0 0 1px rgba(245, 165, 36, 0.35), 0 10px 36px -8px rgba(245, 165, 36, 0.40)')).toBe('shadow');
+    expect(classifyTokenValue("'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace")).toBe('stack');
   });
 });
