@@ -440,7 +440,11 @@ describe('FILE_FAMILY', () => {
 });
 
 describe('buildTokens with non-classifying selectors', () => {
-  // Covers line 259: `if (!g) continue;` when classify returns null
+  // The silence half of the phlix-tokens-021 split: selectors that make no
+  // theme claim at all (.foo, #bar, *) contribute nothing and are skipped.
+  // Covers the `if (!g)` skip-guard in buildTokens. A selector that DOES
+  // claim `[data-theme` but classifies to nothing is no longer silent — see
+  // the fail-loud block below.
   it('skips selectors that do not classify (not :root, theme, or density)', () => {
     const css = [
       { name: 'colors.css', css: ':root { --bg: #000; } [data-theme=\'nocturne\'] { --bg: #000; } [data-theme=\'daylight\'] { --bg: #fff; } [data-theme=\'midnight\'] { --bg: #111; }' },
@@ -450,7 +454,7 @@ describe('buildTokens with non-classifying selectors', () => {
       { name: 'typography.css', css: ':root { --text-xl: clamp(1rem, 2vw, 3rem); }' },
       { name: 'shadow.css', css: ':root, [data-theme=\'nocturne\'] { --shadow-2: 0 4px 14px rgba(0, 0, 0, 0.48); } [data-theme=\'daylight\'] { --shadow-2: 0 4px 14px rgba(74, 55, 20, 0.12); } [data-theme=\'midnight\'] { --shadow-2: 0 4px 14px rgba(0, 0, 0, 0.70); }' },
       { name: 'density.css', css: '[data-density=\'comfortable\'] { --control-h: 2.5rem; } [data-density=\'compact\'] { --control-h: 2.125rem; }' },
-      // Non-classifying selectors should be skipped
+      // Non-classifying, non-theme-claiming selectors stay silently ignored
       { name: 'extra.css', css: '.foo { --should-be-skipped: 1px; } #bar { --also-skipped: 2px; } * { --universal-skipped: 3px; }' },
     ];
     const { tokens } = buildTokens(css);
@@ -470,6 +474,62 @@ describe('buildTokens with non-classifying selectors', () => {
     const { tokens } = buildTokens(css);
     // :root classifies as 'base', .foo doesn't classify
     expect(tokens.base['--bg']).toBe('#000');
+  });
+});
+
+describe('buildTokens fail-loud on unclassifiable [data-theme] selectors (phlix-tokens-021)', () => {
+  // RE-AIMED PIN (sanctioned strengthening): before S-tokens-06 a selector
+  // that claimed `[data-theme` but matched nothing was silently dropped like
+  // any other non-classifying selector. That silence was the defect: a
+  // near-miss theme selector keeps working in the browser while its tokens
+  // vanish from the generated artifacts. The law is now fail-loud; the
+  // NON_TOKEN_CSS carve-out (index.css) and the .foo/#bar/* silence above
+  // deliberately stay.
+  const nearMiss = (sel, decl = '--bg: #000;') => [
+    { name: 'colors.css', css: `:root { --bg: #000; }\n${sel} { ${decl} }\n` },
+  ];
+
+  it('refuses an unquoted theme value', () => {
+    expect(() => buildTokens(nearMiss('[data-theme=nocturne]'))).toThrow(/classifies to no theme/);
+  });
+
+  it('refuses a compound selector hanging off a theme attribute', () => {
+    expect(() => buildTokens(nearMiss("[data-theme='nocturne'] .panel"))).toThrow(/classifies to no theme/);
+  });
+
+  it('refuses an attribute flag inside the brackets', () => {
+    expect(() => buildTokens(nearMiss("[data-theme='daylight' i]"))).toThrow(/classifies to no theme/);
+  });
+
+  it('names the offending selector and its file in the message', () => {
+    expect(() => buildTokens(nearMiss('[data-theme=midnight]', '--x: 1;'))).toThrow(
+      /\[data-theme=midnight\][\s\S]*src\/css\/colors\.css[\s\S]*silently dropped/,
+    );
+  });
+
+  it('a well-formed unknown theme name is NOT this guard’s business — it derives as a theme', () => {
+    // Boundary honesty: the guard convicts selectors that cannot classify,
+    // not new themes. `[data-theme='aurora']` matches THEME_SELECTOR_RE, so
+    // deriveThemeNames collects 'aurora' and it classifies fine; drift
+    // against the TS union stays pinned by test/selector-twins.test.ts.
+    const { themes } = buildTokens([
+      { name: 'colors.css', css: ":root { --bg: #000; }\n[data-theme='aurora'] { --bg: #f00; }\n" },
+    ]);
+    expect(Object.keys(themes)).toEqual(['aurora']);
+  });
+
+  it('stays silent inside NON_TOKEN_CSS files — the index.css carve-out survives', () => {
+    const css = nearMiss('[data-theme=nocturne]').concat([
+      { name: 'index.css', css: '[data-theme=nope] { --ignored: 1; }\n' },
+    ]);
+    expect(() => buildTokens(css)).toThrow(/classifies to no theme/); // colors.css still convicts
+    expect(() => buildTokens([{ name: 'index.css', css: "[data-theme='x' ] { --ignored: 1; }\n" }])).not.toThrow();
+  });
+
+  it('mutation-sensitive: the same decl with the bare quoted form builds cleanly', () => {
+    // Same fixture shape as the convicted legs, correct selector — the guard
+    // fires on the selector, not on the declaration.
+    expect(() => buildTokens(nearMiss("[data-theme='nocturne']"))).not.toThrow();
   });
 });
 

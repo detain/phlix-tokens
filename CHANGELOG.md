@@ -7,6 +7,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- (TOK-S06, CSS parser fail-loud guard) phlix-tokens-021:
+  `buildTokens()` in `scripts/lib/tokens.mjs` no longer silently ignores a
+  selector that contains `[data-theme` yet classifies to nothing — a
+  near-miss (`[data-theme=midnight]` unquoted, `[data-theme='x' i]` with an
+  attribute flag, compound `[data-theme='x'] .foo`) now aborts the build
+  naming the selector and the file. A well-formed `[data-theme='x']` can
+  never classify to nothing (the derive pass feeds every regex-matching name
+  back into the classifier), so a null on a `[data-theme`-bearing selector is
+  always a parse-miss, and its declarations were being dropped silently.
+  Plain non-theme rules (`.foo`, `#bar`, element selectors) still pass
+  through in silence, and the `NON_TOKEN_CSS` carve-out for `index.css` is
+  retained; the quoted `[data-theme=spacing]` shadow case from TOK-S05 still
+  classifies fine and is caught by name in `assertNonVacuous`, not by this
+  guard. The `test/lib-tokens.test.mjs` silence pin that asserted the old
+  swallow-the-hole behaviour is re-aimed (sanctioned rotation): its two
+  silence tests remain for non-`[data-theme` selectors and seven new
+  fail-loud tests cover the three near-miss shapes, the message, the
+  well-formed-unknown-theme boundary, the `NON_TOKEN_CSS` exemption and a
+  correct-form control. `npm run generate` output is byte-identical.
 - (TOK-S05, generator self-consistency) Four generator legs. phlix-tokens-020:
   `src/themes.ts` now exports the canonical `DENSITY_NAMES` const tuple
   (`DENSITIES` is its widened view); the emitted `Tokens` interface references

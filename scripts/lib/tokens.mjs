@@ -35,6 +35,10 @@
  *   [data-theme='midnight']       → midnight overrides
  *   [data-density='comfortable']  → density: comfortable
  *   [data-density='compact']      → density: compact
+ *   anything else                 → ignored — but a selector that CONTAINS
+ *                                   `[data-theme` yet classifies to nothing
+ *                                   aborts the build (phlix-tokens-021); see
+ *                                   the guard in buildTokens().
  *
  * `tokens.base` = all `:root`-scoped vars (across every css file), with var()
  * refs resolved against base only. Each theme object = the theme's own declared
@@ -330,7 +334,34 @@ function buildTokens(files) {
     for (const rule of parseRules(file.css)) {
       for (const sel of rule.selectors) {
         const g = classify(sel, themeNames);
-        if (!g) continue;
+        if (!g) {
+          // phlix-tokens-021 fail-loud. A well-formed `[data-theme='x']` can
+          // never land here: `deriveThemeNames` collects every THEME_SELECTOR_RE
+          // match from this same file walk, so its name is by construction in
+          // `themeNames`. Reaching this branch with `[data-theme` in the
+          // selector therefore means a NEAR-MISS — an unquoted value
+          // (`[data-theme=nocturne]`), an attribute flag (`[data-theme='x' i]`),
+          // a compound selector (`[data-theme='x'] .panel`), a stray space —
+          // whose `--` declarations would otherwise be dropped in total silence
+          // while the browser still applies them. The committed artifacts then
+          // quietly diverge from the CSS, which is exactly how a mis-scoped
+          // theme override becomes invisible to every non-CSS consumer. Refuse
+          // the run, in the same fail-closed family as assertVarFallbackDepth
+          // and assertNonVacuous. Non-[data-theme selectors (.foo, #bar, reset
+          // rules) stay ignored by design, and the NON_TOKEN_CSS carve-out
+          // above keeps exempting index.css wholesale.
+          if (sel.includes('[data-theme')) {
+            throw new Error(
+              `generate-tokens: selector ${JSON.stringify(sel)} in src/css/${file.name} ` +
+                'contains `[data-theme` but classifies to no theme — its custom ' +
+                'properties would be silently dropped from the token model. The parser ' +
+                "only reads the bare form [data-theme='name'] (quoted value, no " +
+                'attribute flags, no combinators or compound selectors); fix the ' +
+                'selector or move the rule out of the token stylesheets.',
+            );
+          }
+          continue; // not :root, not theme, not density — contributes nothing by design
+        }
         for (const d of rule.decls) {
           groups[g][d.prop] = d.value;
           if (g === 'base') baseSource[d.prop] = file.name;
