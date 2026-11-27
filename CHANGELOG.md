@@ -7,6 +7,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- (TOK-S19, theme-id vocabulary pin — console Adoption Map row)
+  phlix-tokens-014: the three theme words (nocturne/daylight/midnight) were
+  spoken independently by three repos — this package's `THEMES`, phlix-server
+  `BuiltInThemes::IDS` and the console client's preset factories — with no pin
+  against ANY drift between the sets. New cross-repo equality pin
+  `test/themes-vocabulary.test.mjs` (vitest, the repo's established harness):
+  SET equality among the three id rosters, VOCABULARY ONLY — the console is a
+  deliberate terminal-palette mirror whose ANSI hexes are tuned for terminal
+  surfaces, so no value is diffed (README Adoption Map gains the matching
+  console-client bullet recording the distinction). Absent-sibling-safe by
+  construction: the foreign legs resolve `../phlix-server` and
+  `../phlix-console-client` at module load and become explicit `it.skip`s
+  naming the missing path on hosted single-repo CI clones (verified on a
+  scratch fixture: 1 passed/3 skipped), a present-but-unparseable sibling
+  throws (parser fail-loud), and a divergent fake sibling reddens all three
+  equality legs (mutation-proven); on this estate host all 4 legs run live
+  green. Parsers read the server's `public const IDS = [...]` literal and the
+  console's `new self('Label', 'id', …)` preset factories. An anti-vacuity
+  anchor (THEMES duplicate-free + non-empty) keeps a degenerate empty roster
+  from trivially set-equalling anything; the local exact roster/order stays
+  pinned by test/tokens.test.ts, untouched here. Console-side:
+  `ThemePaletteSoleSourceTest` class header gains a pointer paragraph — id
+  vocabulary reddens the tokens pin, not that file (docblock only, behavior
+  untouched, suite green 11/173). src/themes.ts, src/css, generated artifacts
+  and dist/ all byte-ident (no value moved; the S-tokens-03 contrast and
+  S-tokens-04 focus-ring pins pass untouched). Battery 8→9 files, 216→220
+  tests (+4 in the new describe).
 - (TOK-S13, alias table — near-miss aliases + DOCUMENTED_KEEP roster)
   phlix-tokens-034: the finding's 29-name dead list was adjudicated by a
   disk census, not by deletion. Two phlix-tokens-003 no-fallback phantom

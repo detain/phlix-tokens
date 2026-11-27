@@ -24,6 +24,14 @@ Across the estate, adoption is by mechanism:
 - **Indirect, via the phlix-ui bundle:** the windows and tizen clients — their
   shipped SPA bundles embed this package's CSS; they do not depend on the
   package themselves.
+- **Deliberate terminal-palette mirror:** the console client
+  (phlix-console-client). Its `src/Ui/Theme.php` hand-tunes ANSI hexes for
+  terminal surfaces — a different medium with its own legibility math — so its
+  values are NOT copied from here and must never be diffed against it. What IS
+  shared is the vocabulary: `test/themes-vocabulary.test.mjs` pins the theme-id
+  set (nocturne/daylight/midnight) set-equal across this package's `THEMES`,
+  phlix-server's `BuiltInThemes::IDS` and the console's preset ids. Ids in
+  lockstep; values deliberately divergent.
 - **Not yet migrated:** mobile (React Native) and Roku. They do **not** depend
   on `@phlix/tokens` today and keep hand-maintained values; the resolved JS/JSON
   token maps exist for exactly that future adoption, and their current copies
