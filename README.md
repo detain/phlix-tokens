@@ -348,7 +348,7 @@ bytes, so a CSS edit is only half the change. The surfaces, in custody order:
 - `docs/token-reference.md` — generated from the same resolved map by
   `npm run generate:reference`; pinned by its own test.
 
-Downstream pins (as measured 2026-11-28):
+Downstream pins (as measured 2026-11-27):
 
 - **phlix-ui** depends on `github:detain/phlix-tokens#v0.2.1` — a **tag**, so
   nothing reaches ui until this repo tags — and its build embeds
@@ -358,8 +358,9 @@ Downstream pins (as measured 2026-11-28):
   package: the inline `type: package` entry in its `composer.json` and the
   `composer.lock` dist reference both carry the mutable `v0.2.3` tag — no
   commit reference, no dist `shasum`, anywhere in composer's metadata. The
-  peeled commit (`cfae43fd`) is recorded only inside the guard test itself
-  (`ColorsCssParityTest::TOKENS_COMMIT`) as a human-readable note. The bytes,
+  peeled commit (`cfae43fd`) is recorded nowhere in the composer pair — only
+  inside the guard test itself (`ColorsCssParityTest::TOKENS_COMMIT`), and
+  there only as a human-readable note. The bytes,
   not the ref, carry the pin: the guard
   `tests/Unit/Theming/ColorsCssParityTest.php` (1) sha256-pins the vendored
   `src/css/colors.css` against its `COLORS_CSS_SHA256` constant, (2) parses it

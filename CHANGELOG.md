@@ -14,7 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and no dist `shasum`; the peeled commit rides only as
   `ColorsCssParityTest::TOKENS_COMMIT` for the human reader, while the
   `COLORS_CSS_SHA256` byte-pin carries the actual guarantee. Block era stamp
-  re-dated to the 2026-11-28 reading. Doc-only, no artifact change.
+  re-dated to the 2026-11-27 reading. Doc-only, no artifact change.
 - Manifest/CI hygiene (TOK-S15): `package.json` gains `"private": true`
   (registry-squat guard — the package is consumed via git tarballs, never
   published); `engines.node` rises to `">=20.0.0"` (rounded below vite 8's own
