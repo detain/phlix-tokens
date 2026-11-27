@@ -1102,9 +1102,12 @@ describe('generated token value-format census (S-tokens-07 / phlix-tokens-027)',
     expect(anomalies, `unclassifiable values: ${anomalies.join(' | ')}`).toEqual([]);
     // Non-vacuity: these pins ARE the census. Any token added/removed/
     // reshaped must rotate them in the same commit, consciously.
-    expect(leaves.length).toBe(854);
+    // S-tokens-13 (phlix-tokens-034): +14 hex leaves — --color-muted and
+    // --surface-1 declared in all three theme blocks, each landing in base
+    // (nocturne's `:root,` selector), tokens.<theme> and themes.<theme>.
+    expect(leaves.length).toBe(868);
     expect(counts).toEqual({
-      hex: 314, rgba: 98, num: 77, dim: 190, clamp: 30, bezier: 20, shadow: 110, stack: 15,
+      hex: 328, rgba: 98, num: 77, dim: 190, clamp: 30, bezier: 20, shadow: 110, stack: 15,
     });
   });
 
@@ -1114,7 +1117,7 @@ describe('generated token value-format census (S-tokens-07 / phlix-tokens-027)',
       (l) => l.value !== l.value.toLowerCase() || !HEX_RE.test(l.value),
     );
     expect(bad.map((l) => `${l.path}=${l.value}`), 'uppercase/malformed hex').toEqual([]);
-    expect(hexes.length).toBe(314); // census cannot hide behind an empty filter
+    expect(hexes.length).toBe(328); // census cannot hide behind an empty filter
   });
 
   it('bare numbers are legal ONLY on the exact unitless roster', () => {
@@ -1209,4 +1212,112 @@ describe('generated token value-format census (S-tokens-07 / phlix-tokens-027)',
     expect(classifyTokenValue('0 0 0 1px rgba(245, 165, 36, 0.35), 0 10px 36px -8px rgba(245, 165, 36, 0.40)')).toBe('shadow');
     expect(classifyTokenValue("'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace")).toBe('stack');
   });
+});
+
+// ---------------------------------------------------------------------------
+// S-tokens-13 / phlix-tokens-034 — the alias table.
+//
+// The finding lists 29 names as "genuinely dead". The disk census refutes
+// part of that claim (classes C/D/E below): the amber ramp endpoints and the
+// space steps are composed DYNAMICALLY — phlix-ui/src/dev/swatches.html
+// iterates var(--amber-${n}) across 50..950 — the legacy --color-bg/-text
+// pair is what index.css body paint and un-migrated consumers actually read,
+// and --shadow-md/-lg carry live cross-consumer references. NOTHING is pruned
+// in this step: S-tokens-14 owns the consumer-reference gate, and until it
+// lands the DOCUMENTED_KEEP roster below turns any silent deletion into a red
+// test (the artifact census rotates too — deletion is loudly re-blessed or
+// refused).
+//
+// Two names phlix-tokens-003 verified as no-fallback phantom references DO
+// have a true one-step target, and join the alias set here: --color-muted →
+// --text-muted, --surface-1 → --surface-2. Declared inside EVERY theme block
+// on the same per-subtree discipline the legacy cohort already follows, with
+// --surface-1 deliberately aliasing the --surface-2 step: the elevation ladder
+// is surface/-2/-3, there is no -1 tier to point at.
+// ---------------------------------------------------------------------------
+
+describe('alias table (S-tokens-13 / phlix-tokens-034)', () => {
+	const NEAR_MISS: Array<[string, string]> = [
+		['--color-muted', '--text-muted'],
+		['--surface-1', '--surface-2'],
+	];
+
+	it.each(NEAR_MISS)(
+		'%s is a pure var(--canonical) alias declared once per theme block',
+		(alias, canonical) => {
+			const re = new RegExp(`^\\s*${alias}:\\s*var\\(${canonical}\\);\\s*$`, 'gm');
+			const hits = COLORS_CSS_STRIPPED.match(re) ?? [];
+			// Three blocks: `:root,[data-theme='nocturne']`, daylight, midnight.
+			expect(hits, `${alias} must be declared exactly once per theme block`).toHaveLength(3);
+		},
+	);
+
+	it.each(THEMES)(
+		'resolveTheme(%s) resolves both near-miss aliases to their concrete canonical hex',
+		(theme) => {
+			const resolved = resolveTheme(theme);
+			for (const [alias, canonical] of NEAR_MISS) {
+				expect(resolved[alias], `${theme}: ${alias} missing`).toBeDefined();
+				expect(resolved[alias]).toBe(resolved[canonical]);
+				expect(resolved[alias]).toMatch(/^#[0-9a-f]{6}$/); // resolved, not a leaked var()
+			}
+		},
+	);
+
+	it('every --color-* declaration in colors.css is a pure var() alias (cohort purity law)', () => {
+		const decls = [...COLORS_CSS_STRIPPED.matchAll(/^\s*(--color-[a-z0-9-]+):\s*([^;]+);/gm)];
+		expect(decls.length).toBeGreaterThan(0); // census cannot hide behind an empty filter
+		const impure = decls
+			.map((m) => [m[1], m[2].trim()] as const)
+			.filter(([, value]) => !/^var\(--[a-z0-9-]+\)$/.test(value))
+			.map(([prop, value]) => `${prop}: ${value}`);
+		expect(impure, `non-alias --color-* bodies: ${impure.join(' | ')}`).toEqual([]);
+	});
+
+	// Keep-classes. A = dead legacy aliases kept for un-migrated components
+	// (deletion needs the S-tokens-14 consumer-reference gate first, and the
+	// plan explicitly sequences it that way). B = ramp/scale completeness
+	// steps (dynamically composed names; pinning a literal for each would
+	// misstate how they are consumed). C = finding false-positives — the disk
+	// census found real consumers. D = shadow-ladder endpoints kept so the
+	// xs→2xl scale stays whole. E = density/motion/typography names the
+	// finding lists but that live OUTSIDE this step's lock set (they are
+	// single-declaration :root tokens with consumers or ladder duty).
+	const DOCUMENTED_KEEP: Array<[string, string]> = [
+		// A — dead legacy aliases (colors.css): kept until S-tokens-14 adjudicates consumers.
+		['--color-primary', 'A'], ['--color-primary-hover', 'A'], ['--color-primary-active', 'A'],
+		['--color-surface-hover', 'A'], ['--color-surface-elevated', 'A'], ['--color-surface-active', 'A'],
+		['--color-text-subtle', 'A'], ['--color-border-subtle', 'A'],
+		['--color-error-bg', 'A'], ['--color-success-bg', 'A'], ['--color-warning-bg', 'A'], ['--color-info-bg', 'A'],
+		// B — ramp/scale completeness.
+		['--amber-50', 'B'], ['--amber-100', 'B'], ['--amber-950', 'B'],
+		['--space-0', 'B'], ['--space-24', 'B'],
+		// C — finding false-positives (real consumers on disk).
+		['--amber-800', 'C'], ['--space-20', 'C'],
+		['--color-bg', 'C'], ['--color-surface', 'C'], ['--color-text', 'C'],
+		['--color-text-secondary', 'C'], ['--color-text-muted', 'C'], ['--color-border', 'C'],
+		['--shadow-md', 'C'], ['--shadow-lg', 'C'],
+		// D — shadow ladder endpoints (scale completeness).
+		['--shadow-xs', 'D'], ['--shadow-sm', 'D'], ['--shadow-xl', 'D'], ['--shadow-2xl', 'D'],
+		// E — outside this step's lock set (density/motion/typography).
+		['--control-gap', 'E'], ['--field-pad-y', 'E'], ['--stack-gap', 'E'],
+		['--ease-in', 'E'], ['--fw-regular', 'E'], ['--text-hero', 'E'], ['--tracking-normal', 'E'],
+	];
+
+	it('the DOCUMENTED_KEEP roster covers the finding cohort exactly once (38 names)', () => {
+		const names = DOCUMENTED_KEEP.map(([name]) => name);
+		expect(new Set(names).size).toBe(38);
+		expect(names.filter((n) => !/^--[a-z0-9-]+$/.test(n))).toEqual([]); // all parse as custom props
+	});
+
+	it.each(THEMES)(
+		'resolveTheme(%s) carries every DOCUMENTED_KEEP name defined and concrete (deletion trips here)',
+		(theme) => {
+			const resolved = resolveTheme(theme);
+			const missing = DOCUMENTED_KEEP.filter(([name]) => resolved[name] === undefined).map(([name]) => name);
+			expect(missing, `pruned without re-bless: ${missing.join(' | ')}`).toEqual([]);
+			const leaked = DOCUMENTED_KEEP.filter(([name]) => String(resolved[name]).includes('var(')).map(([name]) => name);
+			expect(leaked, `unresolved var() bodies: ${leaked.join(' | ')}`).toEqual([]);
+		},
+	);
 });

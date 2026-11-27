@@ -7,6 +7,44 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- (TOK-S13, alias table — near-miss aliases + DOCUMENTED_KEEP roster)
+  phlix-tokens-034: the finding's 29-name dead list was adjudicated by a
+  disk census, not by deletion. Two phlix-tokens-003 no-fallback phantom
+  names have a true one-step target and join the alias set:
+  `--color-muted: var(--text-muted)` and `--surface-1: var(--surface-2)`,
+  re-declared inside EVERY theme block on the legacy-cohort per-subtree
+  discipline — `--surface-1` deliberately lands on the `-2` step because
+  the elevation ladder is surface/-2/-3 (no -1 tier exists to point at).
+  The remaining names become an executable roster instead of a prune list:
+  DOCUMENTED_KEEP (38 entries, keep-classes A-E in the new alias-table
+  describe) pins each name still declared and concretely resolved in every
+  theme — A dead legacy aliases held for the S-tokens-14
+  consumer-reference gate (the plan sequences deletion AFTER it), B
+  ramp/scale-completeness steps composed DYNAMICALLY (phlix-ui's swatch
+  tool iterates `var(--amber-${n})` across 50..950), C finding
+  false-positives with live consumers on disk (--amber-800 IS daylight
+  `--accent-text`; `--color-bg`/`--color-text` are what index.css body
+  paint reads; `--shadow-md`/`--shadow-lg` carry cross-consumer
+  references), D shadow-ladder endpoints kept so the xs→2xl scale stays
+  whole, E density/motion/typography names outside this step's lock set.
+  Silent deletion now reddens the roster test or the artifact census.
+  Palette law respected: no existing value moved, so the S-tokens-03
+  contrast and S-tokens-04 focus-ring composite pins pass untouched.
+  Census rotations measured from the red (the t04 re-bless line in the test
+  file header carries finding 036's subject — no t04 number ever appeared in
+  a commit subject): each theme map
+  gains both aliases — 140→142 keys, docs/token-reference.md census 142
+  distinct custom properties — artifact leaf pin 854→868 with hex
+  314→328 (nocturne's `:root,` selector folds its block into base too:
+  base +2, tokens.<theme> +6, themes.<theme> +6). New cohort pins:
+  declaration purity (exactly one `var(--canonical)` line per theme
+  block), per-theme resolve equality against the concrete canonical hex,
+  an all-`--color-*` purity law, and roster non-vacuity. Battery 8 files
+  206→216 tests (+10 in the new describe). src/css/spacing.css untouched
+  (its space names are roster B/C evidence, not edits); dist/*,
+  src/tokens.generated.{ts,json} and docs/token-reference.md regenerated
+  determinism x2 byte-identical; colors.css sha256 relay row emitted for
+  the estate ColorsCssParityTest re-bless chain.
 - (TOK-S04, focus-ring composited-contrast pins) phlix-tokens-036: the WCAG
   2.1 SC 1.4.11 ring math ran for daylight alone — and only over bg/surface/
   surface-2 — while the dark themes' sole ring coverage was the `alpha<1`

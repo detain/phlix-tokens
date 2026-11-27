@@ -14,7 +14,9 @@
    Legacy --color-* names are kept as ALIASES pointing at the new tokens, and
    are re-declared inside EACH theme block so per-subtree theming (e.g. an R4
    appearance-preview swatch) resolves correctly — CSS var() substitution uses
-   the referenced property's value on the same element.
+   the referenced property's value on the same element. The two near-miss names
+   from phlix-tokens-034 (S-tokens-13) join the alias set on that same
+   discipline: --color-muted → --text-muted, --surface-1 → --surface-2.
 
    Atmosphere hooks (--grain-opacity / --vignette / --ambient) live here too.
    Elevation lives in shadow.css; motion in motion.css; density in density.css.
@@ -76,7 +78,8 @@
   --vignette: rgba(0, 0, 0, 0.55);
   --ambient:  rgba(245, 165, 36, 0.22);
 
-  /* legacy aliases (back-compat for un-migrated components) */
+  /* legacy aliases (back-compat for un-migrated components) + near-miss
+     aliases --color-muted / --surface-1 (phlix-tokens-034, S-tokens-13) */
   --color-bg:               var(--bg);
   --color-surface:          var(--surface);
   --color-surface-hover:    var(--surface-2);
@@ -85,6 +88,8 @@
   --color-text:             var(--text);
   --color-text-secondary:   var(--text-muted);
   --color-text-muted:       var(--text-muted);
+  --color-muted:            var(--text-muted);   /* near-miss alias (phlix-tokens-034) — same body as --text-muted */
+  --surface-1:              var(--surface-2);    /* near-miss alias (phlix-tokens-034) — no --surface-1 tier; maps to the --surface-2 step */
   --color-text-subtle:      var(--text-subtle);
   --color-primary:          var(--accent);
   --color-primary-hover:    var(--accent-hover);
@@ -142,6 +147,8 @@
   --color-text:             var(--text);
   --color-text-secondary:   var(--text-muted);
   --color-text-muted:       var(--text-muted);
+  --color-muted:            var(--text-muted);   /* near-miss alias (phlix-tokens-034) — same body as --text-muted */
+  --surface-1:              var(--surface-2);    /* near-miss alias (phlix-tokens-034) — no --surface-1 tier; maps to the --surface-2 step */
   --color-text-subtle:      var(--text-subtle);
   --color-primary:          var(--accent);
   --color-primary-hover:    var(--accent-hover);
@@ -199,6 +206,8 @@
   --color-text:             var(--text);
   --color-text-secondary:   var(--text-muted);
   --color-text-muted:       var(--text-muted);
+  --color-muted:            var(--text-muted);   /* near-miss alias (phlix-tokens-034) — same body as --text-muted */
+  --surface-1:              var(--surface-2);    /* near-miss alias (phlix-tokens-034) — no --surface-1 tier; maps to the --surface-2 step */
   --color-text-subtle:      var(--text-subtle);
   --color-primary:          var(--accent);
   --color-primary-hover:    var(--accent-hover);
