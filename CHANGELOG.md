@@ -7,6 +7,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- (TOK-S08, ACCENT_INK_LIGHT ↔ --amber-50 cross-theme pin — light-side parity)
+  phlix-tokens-023: accent.ts documents the light ink as the ramp's own
+  `--amber-50`, but that equality was asserted only JS-side — literal/const
+  against literal/const, a circle with no CSS edge — while the dark half
+  already had its cross-pin against `resolveTheme`. New test-only guard in
+  test/tokens.test.ts, same shape as the B2 dark-side guard: for each of the
+  three themes it chains the derivation output (a dark accent's
+  `--accent-contrast`), the hand-written `ACCENT_INK_LIGHT` constant and the
+  colors.css ramp bytes as flattened into every theme's `resolveTheme` map —
+  three independent sources, so the claim is now enforced, not narrated.
+  Mutation-proven on a scratch copy both ways: a regenerated amber-50 ramp
+  drift reddens the new pin (alongside the pre-existing doc-sync guard, which
+  works as designed), and a tampered `ACCENT_INK_LIGHT` constant reddens it
+  next to the sibling literal-copy pin in 'picks light ink for a dark accent'.
+  src/, dist/ and the generated artifacts byte-ident (no value moved); battery
+  220→221 tests (+1 in the accent describe), 9 files, zero failures.
 - (TOK-S19, theme-id vocabulary pin — console Adoption Map row)
   phlix-tokens-014: the three theme words (nocturne/daylight/midnight) were
   spoken independently by three repos — this package's `THEMES`, phlix-server

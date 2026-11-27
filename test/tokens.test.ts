@@ -460,6 +460,26 @@ describe('deriveAccentVars / accent helpers', () => {
     expect(vars['--accent-contrast']).toBe(ACCENT_INK_DARK);
   });
 
+  // phlix-tokens-023 (S-tokens-08): the light-side mirror of the B2 guard
+  // above. accent.ts documents ACCENT_INK_LIGHT as the ramp's own --amber-50,
+  // but until now that equality was asserted only against the JS literal/const
+  // — a circle with no CSS edge, so the colors.css ↔ accent.ts claim stayed
+  // documentation-only while the dark half already had its cross-pin. This
+  // chains the same independent sources the dark guard leans on: the runtime
+  // derivation (a dark accent must resolve to the light ink), the hand-written
+  // ACCENT_INK_LIGHT constant, and the colors.css ramp bytes as flattened into
+  // every theme's resolveTheme map (the amber ramp is theme-invariant, so all
+  // three blocks are pinned — editing the ramp step, the constant, or the
+  // ink-selection arm reddens this test, not a docblock).
+  it('agrees with the CSS --amber-50 for the light ink (light-side parity, single source of truth)', () => {
+    const vars = deriveAccentVars('#101010') as Record<string, string>;
+    for (const t of THEMES) {
+      const amber50 = resolveTheme(t)['--amber-50'];
+      expect(amber50, `${t}: --amber-50 drifted from the ACCENT_INK_LIGHT claim`).toBe(ACCENT_INK_LIGHT);
+      expect(vars['--accent-contrast'], `${t}: derived light ink drifted from --amber-50`).toBe(amber50);
+    }
+  });
+
   // LW-073: --accent-text was declared by colors.css in every theme block but
   // missing from ACCENT_KEYS and deriveAccentVars, so an accent override
   // painted the fill roles and left the text role on the theme ramp — broken
