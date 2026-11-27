@@ -13,6 +13,15 @@ export type ThemeName = 'nocturne' | 'daylight' | 'midnight';
 export type Density = 'comfortable' | 'compact';
 /** All selectable themes, in canonical order. */
 export declare const THEMES: readonly ThemeName[];
+/**
+ * Density names as a const tuple — the single source for the density list
+ * (phlix-tokens-020). `DENSITIES` is the widened readonly view of it; the
+ * generator (`scripts/lib/tokens.mjs`) mirrors this tuple and its emitted
+ * `Tokens` interface references the `Density` union instead of re-spelling
+ * its members. `test/lib-tokens.test.mjs` pins the generator's mirror to
+ * this tuple (order-sensitive), so drift reddens the suite.
+ */
+export declare const DENSITY_NAMES: readonly ["comfortable", "compact"];
 /** All selectable densities, in canonical order. */
 export declare const DENSITIES: readonly Density[];
 /**

@@ -16,7 +16,14 @@ import {
   FILE_FAMILY,
   resolveValue,
   assertVarFallbackDepth,
+  DENSITY_NAMES,
+  STRUCTURAL_TOKEN_KEYS,
 } from '../scripts/lib/tokens.mjs';
+// The generator cannot import src/themes.ts itself (Node's native TS loader
+// fails on themes.ts's './accent.js' specifier — see the DENSITY_NAMES
+// docblock in scripts/lib/tokens.mjs). Under vitest the resolution works, so
+// THIS file is the drift net between the two copies (phlix-tokens-020).
+import { DENSITY_NAMES as TS_DENSITY_NAMES } from '../src/themes.ts';
 
 const THEMES = ['nocturne', 'daylight', 'midnight'];
 
@@ -346,7 +353,19 @@ describe('renderTs', () => {
       themes: { nocturne: { '--bg': '#000' }, daylight: { '--bg': '#fff' }, midnight: { '--bg': '#111' } },
     };
     const ts = renderTs(data);
+    // phlix-tokens-004 PARTIAL: the interface now binds `Density` (union
+    // single-source ships with this step), but the const declarations stay
+    // annotation-style (`tokens: Tokens = … as const`). The narrowing cure
+    // (`as const satisfies Tokens`) is deliberately held: measured via
+    // `npx tsc --noEmit -p tsconfig.json`, it reddens six deliberate
+    // loose-Record membership probes in test/tokens.test.ts (:146, :210-213,
+    // :344) — a file outside this step's locks — and would ship narrow
+    // literal types into dist/*.d.ts for every TS consumer. See CHANGELOG
+    // (TOK-S05). Guard pin below so a future step flips both together, tests
+    // first.
     expect(ts).toContain('export const tokens: Tokens');
+    expect(ts).not.toContain('satisfies');
+    expect(ts).toContain('const FLAT_THEMES: Record<ThemeName, Record<string, string>>');
     expect(ts).toContain('export function resolveTheme');
     expect(ts).toContain('FLAT_THEMES');
   });
@@ -359,6 +378,53 @@ describe('renderTs', () => {
     const ts = renderTs(data);
     // The rendered TS should have resolved values, not var() strings
     expect(ts).not.toContain('var(--');
+  });
+});
+
+describe('DENSITY_NAMES (phlix-tokens-020)', () => {
+  it('mirrors the canonical src/themes.ts tuple exactly, in order', () => {
+    expect([...DENSITY_NAMES]).toEqual([...TS_DENSITY_NAMES]);
+  });
+
+  it('renders the Tokens interface against the Density union, not re-spelled members', () => {
+    const data = {
+      tokens: { base: { '--bg': '#000' }, nocturne: { '--bg': '#000' }, daylight: { '--bg': '#fff' }, midnight: { '--bg': '#111' }, spacing: { '--space-1': '0.25rem' }, radius: { '--radius-md': '10px' }, shadow: { nocturne: { '--shadow-1': '0 1px' }, daylight: { '--shadow-1': '0 1px' }, midnight: { '--shadow-1': '0 1px' } }, motion: { '--dur-fast': '120ms' }, typography: { '--text-base': '1rem' }, density: { comfortable: { '--control-h': '2.5rem' }, compact: { '--control-h': '2rem' } } },
+      themes: { nocturne: { '--bg': '#000' }, daylight: { '--bg': '#fff' }, midnight: { '--bg': '#111' } },
+    };
+    const ts = renderTs(data);
+    expect(ts).toContain("import type { Density, ThemeName } from './themes.js';");
+    expect(ts).toContain('density: Record<Density, Record<string, string>>;');
+    expect(ts).not.toContain("Record<'comfortable' | 'compact'");
+  });
+});
+
+describe('assertNonVacuous theme/structural-key disjointness (phlix-tokens-022)', () => {
+  // A valid model for ANY theme name: structurally complete, one var per map.
+  const modelForTheme = (themeName) => ({
+    tokens: {
+      base: { '--bg': '#000' },
+      [themeName]: { '--bg': '#123' },
+      spacing: { '--space-1': '0.25rem' },
+      radius: { '--radius-md': '10px' },
+      shadow: { [themeName]: { '--shadow-1': '0 1px' } },
+      motion: { '--dur-fast': '120ms' },
+      density: { comfortable: { '--control-h': '2.5rem' }, compact: { '--control-h': '2rem' } },
+      typography: { '--text-base': '1rem' },
+    },
+    themes: {},
+  });
+
+  it.each(STRUCTURAL_TOKEN_KEYS)(
+    'refuses a theme named %s (spread collision in tokens)',
+    (key) => {
+      expect(() => assertNonVacuous(modelForTheme(key))).toThrow(/collides with the structural token key/);
+    },
+  );
+
+  it('still accepts the real themes', () => {
+    for (const t of THEMES) {
+      expect(() => assertNonVacuous(modelForTheme(t))).not.toThrow();
+    }
   });
 });
 

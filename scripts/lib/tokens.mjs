@@ -63,7 +63,35 @@
  * test/tokens.test.ts are the drift nets that pin it to the CSS.
  */
 const THEME_SELECTOR_RE = /^\[data-theme=(['"])([\w-]+)\1\]$/;
+/**
+ * The density list (phlix-tokens-020). The canonical source is
+ * `DENSITY_NAMES` in `src/themes.ts`; this mirrors it as a plain array
+ * literal because a genuine import is mechanically impossible for this
+ * library, measured not assumed:
+ *  - the generator runs under Node's native TypeScript loader, and
+ *    `src/themes.ts`'s own `import './accent.js'` specifier has no `.js`
+ *    twin on disk — `import('./src/themes.ts')` fails ERR_MODULE_NOT_FOUND;
+ *  - flipping that specifier to `./accent.ts` makes Node load it, but TS
+ *    6.0.3 then emits `import { type AccentScheme } from './accent.ts'`
+ *    unrewritten into the published `dist/themes.d.ts`, breaking consumer
+ *    resolution;
+ *  - a static import would also crash `test/generate-tokens.test.mjs`,
+ *    whose scratch-tree fixtures copy `scripts/` and `src/css/` only — no
+ *    `src/*.ts` at all.
+ * Drift is closed from the test side instead: `test/lib-tokens.test.mjs`
+ * imports both copies and pins them equal, order-sensitive.
+ */
 const DENSITY_NAMES = ['comfortable', 'compact'];
+
+/**
+ * The `tokens` object's non-theme top-level keys (phlix-tokens-022):
+ * `buildTokens` emits `{ base, ...themeResolved, spacing, radius, shadow,
+ * motion, density, typography }`, so a theme named like one of these would
+ * silently overwrite it (or be overwritten, by spread order) in the artifact
+ * while still parsing as valid CSS. `assertNonVacuous` refuses such a model;
+ * `renderTs` re-emits exactly these member lines in the `Tokens` interface.
+ */
+const STRUCTURAL_TOKEN_KEYS = ['base', 'spacing', 'radius', 'shadow', 'motion', 'density', 'typography'];
 
 /**
  * Stylesheets that carry no tokens and are skipped by `buildTokens`. index.css
@@ -83,6 +111,17 @@ const NON_TOKEN_CSS = new Set(['index.css']);
  * mis-read as `typography` because of the `--text-` prefix. It also closes CQ2:
  * a new `*.css` token family maps cleanly with one lookup entry and never
  * silently lands in the wrong (or no) family.
+ *
+ * One documented exception (phlix-tokens-025): the per-theme `tokens.shadow`
+ * ladder is NOT partitioned through this table — `buildTokens` selects each
+ * theme block's shadow/glow entries by the `--shadow-`/`--glow-` KEY PREFIXES
+ * (see the ladder loop there), because `themeResolved` mixes every theme var
+ * from every file into one map per theme and the ladder's partition axis is
+ * base-vs-theme, not source file. That prefixing is file-exact today: every
+ * `--shadow-*` / `--glow-*` declaration in src/css lives in shadow.css
+ * (measured per-file, incl. the theme blocks). Should a future file declare
+ * shadow-prefixed keys outside shadow.css, this table still governs the flat
+ * `tokens.<family>` maps; only the per-theme ladder follows the prefixes.
  */
 const FILE_FAMILY = {
   'spacing.css': 'spacing',
@@ -344,7 +383,8 @@ function buildTokens(files) {
   // Emit `tokens.shadow` as a PER-THEME map (mirroring `tokens.density`'s shape)
   // so a non-CSS consumer (React Native / Roku) gets the correct ladder for the
   // active theme instead of always the Nocturne dark ladder (CQ3). Each theme's
-  // own resolved `--shadow-*` / `--glow-*` keys are surfaced.
+  // own resolved `--shadow-*` / `--glow-*` keys are surfaced — the one
+  // prefix-keyed partition, documented on FILE_FAMILY (phlix-tokens-025).
   const shadow = {};
   for (const t of themeNames) {
     shadow[t] = {};
@@ -386,8 +426,11 @@ function buildTokens(files) {
  * two files that no longer describe the CSS at all. Fail closed, exactly as
  * `assertVarFallbackDepth` does for an unresolvable value.
  *
- * What is asserted: `tokens.base`, each of the three themes, each of the two
- * density variants, and every token FAMILY declared with a non-null value in
+ * What is asserted: first, that no derived theme name collides with one of
+ * the `STRUCTURAL_TOKEN_KEYS` spread around it in the emitted object
+ * (phlix-tokens-022); then `tokens.base`, each of the three themes, each of
+ * the two density variants, and every token FAMILY declared with a non-null
+ * value in
  * `FILE_FAMILY` (`spacing`, `radius`, `motion`, `typography`, plus `shadow` per
  * theme). The family checks are derived from `FILE_FAMILY` itself rather than
  * hardcoded, so adding a token family stays the single-entry change CQ2 made it:
@@ -417,6 +460,22 @@ function assertNonVacuous(built) {
   const themeNames = Object.keys(built.tokens?.shadow ?? {});
   const { tokens } = built;
   const count = (o) => Object.keys(o ?? {}).length;
+
+  // A theme named like a structural key would collide inside the emitted
+  // `tokens` object (phlix-tokens-022): `{ base, ...themeResolved, spacing,
+  // … }` means one silently overwrites the other by spread order, the CSS
+  // still parses, and the artifact quietly loses a whole theme's (or
+  // family's) values. Refuse the model before anything is written.
+  for (const t of themeNames) {
+    if (STRUCTURAL_TOKEN_KEYS.includes(t)) {
+      throw new Error(
+        `generate-tokens: theme '${t}' collides with the structural token key ` +
+          `'${t}' — in the emitted \`tokens\` object one silently overwrites the ` +
+          `other depending on spread order. Rename the [data-theme='${t}'] ` +
+          `selector in src/css/*.css.`,
+      );
+    }
+  }
 
   if (count(tokens.base) === 0) {
     throw new Error(
@@ -486,7 +545,7 @@ function renderTs({ tokens, themes }) {
   return (
     `/* AUTO-GENERATED by scripts/generate-tokens.mjs — DO NOT EDIT BY HAND.\n` +
     `   Regenerate with \`npm run generate\`. Source of truth: src/css/*.css. */\n\n` +
-    `import type { ThemeName } from './themes.js';\n\n` +
+    `import type { Density, ThemeName } from './themes.js';\n\n` +
     `export interface Tokens {\n` +
     `  base: Record<string, string>;\n` +
     Object.keys(tokens.shadow)
@@ -496,7 +555,7 @@ function renderTs({ tokens, themes }) {
     `  radius: Record<string, string>;\n` +
     `  shadow: Record<ThemeName, Record<string, string>>;\n` +
     `  motion: Record<string, string>;\n` +
-    `  density: Record<'comfortable' | 'compact', Record<string, string>>;\n` +
+    `  density: Record<Density, Record<string, string>>;\n` +
     `  typography: Record<string, string>;\n` +
     `}\n\n` +
     `export const tokens: Tokens = ${JSON.stringify(tokens, null, 2)} as const;\n\n` +
@@ -521,6 +580,7 @@ function renderTs({ tokens, themes }) {
 export {
   deriveThemeNames,
   DENSITY_NAMES,
+  STRUCTURAL_TOKEN_KEYS,
   NON_TOKEN_CSS,
   FILE_FAMILY,
   stripComments,

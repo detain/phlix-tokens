@@ -1,4 +1,4 @@
-import type { ThemeName } from './themes.js';
+import type { Density, ThemeName } from './themes.js';
 export interface Tokens {
     base: Record<string, string>;
     nocturne: Record<string, string>;
@@ -8,7 +8,7 @@ export interface Tokens {
     radius: Record<string, string>;
     shadow: Record<ThemeName, Record<string, string>>;
     motion: Record<string, string>;
-    density: Record<'comfortable' | 'compact', Record<string, string>>;
+    density: Record<Density, Record<string, string>>;
     typography: Record<string, string>;
 }
 export declare const tokens: Tokens;

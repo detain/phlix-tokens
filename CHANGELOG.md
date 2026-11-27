@@ -7,6 +7,39 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- (TOK-S05, generator self-consistency) Four generator legs. phlix-tokens-020:
+  `src/themes.ts` now exports the canonical `DENSITY_NAMES` const tuple
+  (`DENSITIES` is its widened view); the emitted `Tokens` interface references
+  the `Density` union instead of re-spelling `'comfortable' | 'compact'`.
+  `scripts/lib/tokens.mjs` keeps its own mirror array — a real import is
+  mechanically impossible (documented at the constant): Node's native TS
+  loader dies on `themes.ts`'s `./accent.js` specifier (measured
+  ERR_MODULE_NOT_FOUND), flipping it leaks an unresolvable `./accent.ts`
+  import into the published `dist/themes.d.ts` (measured with the repo's
+  TS 6.0.3), and the scratch-tree CLI tests copy `scripts/` + `src/css/`
+  only, so a static import crashes them. The drift net ships instead:
+  `test/lib-tokens.test.mjs` imports the tuple from `../src/themes.ts`
+  (vitest-resolvable) and pins the generator mirror to it order-sensitive.
+  phlix-tokens-022: `assertNonVacuous` gained a `STRUCTURAL_TOKEN_KEYS`
+  disjointness check — a `[data-theme=spacing]` (or base/shadow/motion/
+  density/typography/radius) selector would be silently shadowed by the
+  spread order of the emitted literal; it now fails the build by name.
+  phlix-tokens-025: the `FILE_FAMILY` docblock tells the truth — the
+  per-theme shadow ladder filters `--shadow-*`/`--glow-*` key prefixes
+  inside theme blocks because `themeResolved` mixes source files; a
+  measured census records that every such decl lives in `shadow.css`, so
+  prefixing is file-exact today. phlix-tokens-004 PARTIAL: the interface
+  leg ships; the full `as const satisfies Tokens` narrowing is held —
+  measured `tsc --noEmit` reddens six deliberate loose-Record membership
+  probes in `test/tokens.test.ts` (:146, :210-213, :344), a file outside
+  this step's locks, and the narrowing would additionally ship literal
+  types into `dist/*.d.ts` for every TS consumer; the renderTs pin now
+  guards with `not.toContain('satisfies')` so a future step flips both
+  together. Regenerated: `src/tokens.generated.ts` (import + density
+  lines only), `dist/themes.d.ts` (+`DENSITY_NAMES`),
+  `dist/tokens.generated.d.ts` (same two lines) and the two `.map`
+  files; `tokens.generated.json`, `dist/tokens.json` and the JS/CJS
+  bundle bytes are unchanged.
 - (TOK-S10, test isolation) `test/build-css.test.mjs` no longer runs the CLI
   against the real tree: it spawned the real `scripts/build-css.mjs` (whose
   `__dirname`-relative writes always land in the repo's `dist/`) and patched
