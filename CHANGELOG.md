@@ -7,6 +7,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- (TOK-S11, selector-twins quote-tolerant dialect shared) phlix-tokens-024:
+  `test/selector-twins.test.ts`'s `cssSelectorValues()` carried a test-local
+  single-quote-only regex (`\[attr='([^']+)'\]`) while the generator's
+  `THEME_SELECTOR_RE` accepted both quote styles: a `[data-theme="x"]`
+  selector parsed into every artifact yet was invisible to the test's
+  both-directions round-trip — a fabricated double-quoted value could hide
+  from the union pin. Sharing mode: TRUE IMPORT (not replicate-with-drift-pin)
+  — a `.ts` test importing `../scripts/lib/tokens.mjs` is established house
+  mechanics (`test/tokens.test.ts` does exactly that, and vitest resolves it),
+  so `tokens.mjs` gained `attributeSelectorPattern()` — the canonical
+  quote-tolerant pattern (backreference-paired quotes, `[\w-]+` value roster,
+  group 2 = value) — with `THEME_SELECTOR_RE` now BUILT from it (compiled
+  source byte-identical to the retired literal, flags unchanged, `npm run
+  generate` output byte-identical: build-infra, not shipped src) and
+  `attributeSelectorScan()` as the global-scan companion; the test holds no
+  regex literal of its own at all. New pins: double-quoted fabricated values
+  visible to the scan, mixed quote pairs and unclassed values rejected (the
+  `[\w-]+` roster is shared both directions — the t07 THEME_SCHEMES note's
+  silent-invisibility class is now caught at the selector-twins net across all
+  of `src/css` before tokens.test.ts could under-report),
+  `THEME_SELECTOR_RE.source` and the scan source pinned equal to the builder,
+  flags pinned. Teeth mutation-proven on scratch copies only: reverting the
+  test to the old literal reddens the dialect pin; drifting the builder to
+  single-quote-only reddens 26 tests across selector-twins, lib-tokens and
+  generate-tokens — a dialect change can no longer be silent on either side.
+  `scripts/lib/tokens.d.mts` declares the three new TS-consumed exports
+  (adjacent-by-protocol, t07 precedent). Battery 8 files 205 → 206 tests.
 - (TOK-S07, parseRules at-rule guard + value-format census) phlix-tokens-027:
   `parseRules()` in `scripts/lib/tokens.mjs` now throws when a stylesheet
   contains a block at-rule (`@media`, `@supports`, `@layer`, `@document`,

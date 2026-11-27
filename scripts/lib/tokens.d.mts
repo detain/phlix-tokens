@@ -8,7 +8,8 @@
  * generator into a zero-output, exit-0 no-op; see the header of
  * scripts/lib/tokens.mjs).
  *
- * This file declares only the surface imported from TYPESCRIPT (test/tokens.test.ts).
+ * This file declares only the surface imported from TYPESCRIPT (test/tokens.test.ts
+ * and, since phlix-tokens-024, test/selector-twins.test.ts).
  * The module exports more than this — buildTokens, assertNonVacuous, renderJson,
  * renderTs, classify, stripComments, resolveMap, deriveThemeNames,
  * DENSITY_NAMES, NON_TOKEN_CSS, FILE_FAMILY — consumed by plain-`.mjs` callers
@@ -47,3 +48,26 @@ export function parseRules(
   css: string,
   label?: string,
 ): Array<{ selectors: string[]; decls: Array<{ prop: string; value: string }> }>;
+
+/**
+ * Canonical quote-tolerant attribute-selector pattern for one data-attribute
+ * (phlix-tokens-024): `[attr='v']` and `[attr="v"]`, closing quote tied to the
+ * opening one by backreference, value class `[\w-]+` (group 2). Single source
+ * for the generator's anchored `THEME_SELECTOR_RE` and the
+ * `test/selector-twins.test.ts` value scan, so the two views of the shipped
+ * CSS cannot drift dialects. Returns unanchored regex source.
+ */
+export function attributeSelectorPattern(attr: string): string;
+
+/**
+ * Global-scan RegExp ('g') over a CSS blob collecting one attribute's
+ * selector values (group 2); same dialect as `attributeSelectorPattern`.
+ */
+export function attributeSelectorScan(attr: string): RegExp;
+
+/**
+ * Anchored full-selector match for a bare `[data-theme='x']` /
+ * `[data-theme="x"]` selector; group 2 is the theme name. Built from
+ * `attributeSelectorPattern` (phlix-tokens-024).
+ */
+export const THEME_SELECTOR_RE: RegExp;

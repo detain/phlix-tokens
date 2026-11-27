@@ -59,14 +59,47 @@
  */
 
 /**
+ * Canonical quote-tolerant attribute-selector pattern for one data-attribute
+ * (phlix-tokens-024): `[attr='v']` and `[attr="v"]` both match; the closing
+ * quote is tied to the opening one by backreference (mixed quote pairs never
+ * match); group 2 is the value, classed to the `[\w-]+` theme/density roster.
+ * This is THE single source of the selector dialect: the anchored
+ * `THEME_SELECTOR_RE` below and the global value scan in
+ * `test/selector-twins.test.ts` are both built from it, so the generator's
+ * view and the test's view of the shipped CSS cannot drift into different
+ * quote dialects — a double-quoted selector was once invisible to the test
+ * round-trip while the generator still classified it.
+ *
+ * @param {string} attr the attribute name, e.g. 'data-theme'
+ * @returns {string} unanchored regex source, ready for `new RegExp`
+ */
+function attributeSelectorPattern(attr) {
+  return `\\[${attr}=(['"])([\\w-]+)\\1\\]`;
+}
+
+/**
+ * Global-scan RegExp over a CSS blob collecting one attribute's selector
+ * values (group 2). Same dialect as `attributeSelectorPattern`; flags: 'g'.
+ *
+ * @param {string} attr
+ * @returns {RegExp}
+ */
+function attributeSelectorScan(attr) {
+  return new RegExp(attributeSelectorPattern(attr), 'g');
+}
+
+/**
  * Matches a bare `[data-theme='x']` / `[data-theme="x"]` selector; group 2 is
- * the theme name. The theme list is DERIVED from the stylesheets (see
+ * the theme name. Built from `attributeSelectorPattern`, so this anchored
+ * matcher and the test-side scan share one quote-tolerant dialect
+ * (phlix-tokens-024); the compiled source is byte-identical to the former
+ * literal. The theme list is DERIVED from the stylesheets (see
  * `deriveThemeNames`) rather than hand-listed here, so a theme added to or
  * removed from src/css can never leave this generator's list stale. The TS-side
  * union (src/themes.ts) stays hand-maintained; test/selector-twins.test.ts and
  * test/tokens.test.ts are the drift nets that pin it to the CSS.
  */
-const THEME_SELECTOR_RE = /^\[data-theme=(['"])([\w-]+)\1\]$/;
+const THEME_SELECTOR_RE = new RegExp(`^${attributeSelectorPattern('data-theme')}$`);
 /**
  * The density list (phlix-tokens-020). The canonical source is
  * `DENSITY_NAMES` in `src/themes.ts`; this mirrors it as a plain array
@@ -630,6 +663,9 @@ function renderTs({ tokens, themes }) {
 }
 
 export {
+  attributeSelectorPattern,
+  attributeSelectorScan,
+  THEME_SELECTOR_RE,
   deriveThemeNames,
   DENSITY_NAMES,
   STRUCTURAL_TOKEN_KEYS,

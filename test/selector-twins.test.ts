@@ -30,6 +30,12 @@ import {
   DATA_REDUCED_MOTION,
 } from '../src/themes';
 
+import {
+  attributeSelectorPattern,
+  attributeSelectorScan,
+  THEME_SELECTOR_RE,
+} from '../scripts/lib/tokens.mjs';
+
 const CSS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'css');
 
 /** Concatenated, comment-stripped source CSS — the real shipped surface. */
@@ -42,10 +48,20 @@ function strippedCss(): string {
     .replace(/\/\*[\s\S]*?\*\//g, '');
 }
 
-/** Unique values the CSS uses for one attribute inside selector brackets. */
+/**
+ * Unique values the CSS uses for one attribute inside selector brackets.
+ * phlix-tokens-024: the scan is the lib's canonical quote-tolerant dialect
+ * (`attributeSelectorScan` — group 2 is the value), NOT a test-local regex.
+ * The old literal here matched `[attr='…']` only, while the generator's
+ * THEME_SELECTOR_RE accepted both quote styles: a double-quoted selector was
+ * invisible to the round-trip below (a fabricated value could hide in `"`
+ * quotes, and a legitimately double-quoted theme would evade the union pin
+ * while still entering every artifact). Holding no regex literal of our own
+ * makes the two views un-driftable by construction.
+ */
 function cssSelectorValues(code: string, attr: string): string[] {
-  const re = new RegExp(`\\[${attr}='([^']+)'\\]`, 'g');
-  return [...new Set([...code.matchAll(re)].map((m) => m[1]))].sort();
+  const re = attributeSelectorScan(attr);
+  return [...new Set([...code.matchAll(re)].map((m) => m[2]))].sort();
 }
 
 describe('theme/density/motion attribute twins (themes.ts ↔ src/css)', () => {
@@ -89,5 +105,27 @@ describe('theme/density/motion attribute twins (themes.ts ↔ src/css)', () => {
     expect(cssSelectorValues(code, DATA_THEME)).toEqual([...THEMES].sort());
     expect(cssSelectorValues(code, DATA_DENSITY)).toEqual([...DENSITIES].sort());
     expect(cssSelectorValues(code, DATA_REDUCED_MOTION)).toEqual(['true']);
+  });
+
+  it('value scan shares the lib quote-tolerant dialect (phlix-tokens-024)', () => {
+    // Teeth anchor: under the retired single-quote-only literal every
+    // expectation below except the mixed/unclassed rejects would return [] —
+    // a fabricated double-quoted value hid from the round-trip above.
+    expect(cssSelectorValues(`[data-theme='bogus']`, DATA_THEME)).toEqual(['bogus']);
+    expect(cssSelectorValues(`[data-theme="bogus"]`, DATA_THEME)).toEqual(['bogus']);
+    // The backreference is kept: a mismatched quote pair matches nothing.
+    expect(cssSelectorValues(`[data-theme="bogus']`, DATA_THEME)).toEqual([]);
+    // The value class is the lib's `[\w-]+` roster, not `[^']+`: names the
+    // generator cannot classify (dots, spaces) are invisible to BOTH views —
+    // the dialect is shared in both directions, per t07's pinned roster law.
+    expect(cssSelectorValues(`[data-theme="bog.us"]`, DATA_THEME)).toEqual([]);
+    expect(cssSelectorValues(`[data-theme='a b']`, DATA_THEME)).toEqual([]);
+    // Single-source proof: the anchored generator matcher and the scan are
+    // built from one pattern. If either is re-hand-rolled away from the
+    // builder, these pins redden (t05's order-sensitive drift-pin precedent).
+    expect(THEME_SELECTOR_RE.source).toBe(`^${attributeSelectorPattern('data-theme')}$`);
+    expect(attributeSelectorScan('data-theme').source).toBe(attributeSelectorPattern('data-theme'));
+    expect(THEME_SELECTOR_RE.flags).toBe('');
+    expect(attributeSelectorScan(DATA_THEME).flags).toBe('g');
   });
 });
