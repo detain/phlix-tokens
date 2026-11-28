@@ -589,11 +589,13 @@ Checklist, in order, for adding e.g. `dawn`:
    `THEME_ONLY_ALLOW` stays empty — a deliberate per-theme-only key is a
    frozen-surface event) and Step CONTRAST (`for (const t of THEMES)` at the AA
    4.5:1 text threshold) loop `THEMES`, so the new theme inherits every gate
-   day one; theme-specific special arms (daylight's elevated `--text-subtle`,
-   its focus-ring composite floor) apply only to the theme written for them,
-   and `--text-faint`'s inverted decorative-only assertions extend to the new
-   block via the shared helper. `npm run test:run` plus `npm run lint` and
-   `npm run typecheck` are the local green bar.
+   day one — and there are no per-theme special arms to dodge: the
+   `--text-subtle` four-surface AA legs and the `--accent-ring` ≥3:1 composite
+   floor (LW-074) are themselves all-theme loops (nocturne's and midnight's
+   `--text-subtle` were lifted, daylight's darkened, to clear the former), and
+   `--text-faint`'s inverted decorative-only assertions extend to the new
+   block via the same all-theme contrast loop. `npm run test:run` plus `npm
+   run lint` and `npm run typecheck` are the local green bar.
 5. **The twin gates need no edits — they convict desync.**
    `test/selector-twins.test.ts` (CSS selectors ↔ TS unions, both directions)
    and `test/themes-vocabulary.test.mjs` (this package's `THEMES` ↔ server
@@ -618,9 +620,21 @@ Checklist, in order, for adding e.g. `dawn`:
      hijacking) and to the `ThemeTokenAllowlist` surface, and `BuiltInThemesTest`
      re-diffs the values against the delivered file;
    - **phlix-hub**: rotate its hand-maintained third copy in
-     `src/Http/Controllers/ThemesController.php` — no cross-repo pin guards it
-     against drift (disclosed, not fixed here; the vocabulary test covers
-     server + console only);
+     `src/Http/Controllers/ThemesController.php` — and regenerate hub's
+     vendored fixture in the SAME commit: hub is guarded, but by its own
+     pin, not by this suite (the vocabulary test covers server + console
+     only). `ThemesControllerTest::testServedTokenMapsMatchVendoredPackageFixture`
+     `assertSame`s the served maps against
+     `tests/Unit/Http/Controllers/Fixtures/phlix-tokens-palette.json` — a
+     snapshot of the package's committed `dist/tokens.json` taken at tag
+     time (phlix-tokens-015/S-tokens-20), so drift goes RED there. Run
+     `Fixtures/dump-phlix-tokens-palette.php` against the tokens checkout to
+     regenerate it (its served-surface list is itself a literal constant —
+     extend it with the new theme), re-run the hub test, and rotate the
+     test's hardcoded `EXPECTED_THEME_COUNT`/`EXPECTED_PAIR_COUNT`
+     denominators (3/53/159 today) as the theme count moves; `--check`
+     byte-compares without writing and is the fixture-currency probe to run
+     whenever tokens moves;
    - **phlix-ui**: bump the tag-pin and add the picker/label entries —
      `usePreferencesStore` widens `ThemeName` to `string` for plugin slugs, so
      TS won't force the edit; the theme surfaces are `ThemeToggle.vue`,
