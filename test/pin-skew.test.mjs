@@ -17,10 +17,12 @@
 // (2) MECHANICS TEETH — scratch trees only (never the real repos, which are
 // read-only to this lane): an exact pin passes, the dated tolerance honors
 // ONLY its measured value up to AND INCLUDING its expiry day and convicts
-// the day after, a regressed or exotic pin convicts, a deleted direct pin
-// convicts (anti-vacuity), absent repos SKIP-SAFE loudly, a manifest bumped
-// past the published tag convicts ANCHOR-DIVERGENCE through the real git
-// probe, and bad usage exits 2.
+// the day after, a regressed or exotic pin convicts, a manifest declaring
+// the package twice with divergent section values convicts PIN-DUAL while
+// a byte-equal dual proceeds, a deleted direct pin convicts (anti-vacuity),
+// absent repos SKIP-SAFE loudly, a manifest bumped past the published tag
+// convicts ANCHOR-DIVERGENCE through the real git probe, and bad usage
+// exits 2.
 //
 // On a bare clone without the sibling repos the real-tree pins self-skip
 // (estate cross-repo-guard convention); the mechanics teeth always run.
@@ -90,6 +92,21 @@ function scratchPkg(root, version) {
   const file = join(root, 'anchor-package.json');
   writeFileSync(file, JSON.stringify({ name: '@phlix/tokens', version }, null, 2) + '\n');
   return file;
+}
+
+// A consumer manifest declaring the package in BOTH dependency sections —
+// the masking shape npm resolves by installing `dependencies` (r1 MINOR-2).
+function scratchDualConsumer(root, repo, dep, dev) {
+  const dir = join(root, repo);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(dir, 'package.json'),
+    JSON.stringify(
+      { name: repo, dependencies: { '@phlix/tokens': dep }, devDependencies: { '@phlix/tokens': dev } },
+      null,
+      2,
+    ) + '\n',
+  );
 }
 
 describe('pin-skew gate — real sibling trees', () => {
@@ -181,7 +198,45 @@ describe('pin-skew gate — scratch mechanics (mutation teeth)', () => {
     const lapsed = runGate(['--root', root, '--pkg', ANCHOR, '--no-git', '--today', '2027-04-01']);
     expect(lapsed.code).toBe(1);
     expect(lapsed.out).toContain('status=TOLERANCE-EXPIRED');
+    // INFO-2 display truth: a consumed-but-lapsed roster entry says so —
+    // the conviction itself rides RESULT/SUMMARY/exit, not this word.
+    expect(lapsed.out).toContain('state=ACTIVE-EXPIRED');
     expect(lapsed.out).toContain('VERDICT FAIL');
+  });
+
+  it('divergent dependencies+devDependencies entries convict PIN-DUAL — no silent masking', () => {
+    // r1 MINOR-2: the merge used to read devDependencies last, so a
+    // tolerating dev twin hid a skewing (npm-installed) dependencies entry
+    // behind a false-green. The effective pin must never be masked.
+    const root = join(scratch, `run-${Math.random().toString(36).slice(2)}`);
+    mkdirSync(root, { recursive: true });
+    scratchDualConsumer(root, 'phlix-ui', 'github:detain/phlix-tokens#v0.2.0', 'github:detain/phlix-tokens#v0.2.1');
+    for (const repo of ['phlix-tizen-client', 'phlix-windows-client', 'phlix-mobile-client']) {
+      scratchConsumer(root, repo, 'none');
+    }
+    const { code, out } = runGate(['--root', root, '--pkg', ANCHOR, '--no-git', '--today', '2026-11-27']);
+    expect(code).toBe(1);
+    expect(resultLine(out, 'phlix-ui')).toMatchObject({
+      pin: 'github:detain/phlix-tokens#v0.2.0',
+      status: 'PIN-DUAL',
+      'dev-pin': 'github:detain/phlix-tokens#v0.2.1',
+    });
+    expect(out).toContain('npm installs dependencies');
+    expect(summary(out)).toMatchObject({ skew: '1', tolerated: '0' });
+    expect(out).toContain('VERDICT FAIL');
+  });
+
+  it('byte-equal dual declarations proceed normally — PIN-DUAL measures divergence', () => {
+    const root = join(scratch, `run-${Math.random().toString(36).slice(2)}`);
+    mkdirSync(root, { recursive: true });
+    scratchDualConsumer(root, 'phlix-ui', 'github:detain/phlix-tokens#v0.2.1', 'github:detain/phlix-tokens#v0.2.1');
+    for (const repo of ['phlix-tizen-client', 'phlix-windows-client', 'phlix-mobile-client']) {
+      scratchConsumer(root, repo, 'none');
+    }
+    const { code, out } = runGate(['--root', root, '--pkg', ANCHOR, '--no-git', '--today', '2026-11-27']);
+    expect(code).toBe(0);
+    expect(out).not.toContain('PIN-DUAL');
+    expect(resultLine(out, 'phlix-ui')).toMatchObject({ pin: 'v0.2.1', status: 'TOLERATED' });
   });
 
   it('a regressed pin behind the tolerance convicts PIN-SKEW (tolerance ≠ free drift)', () => {

@@ -29,7 +29,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   required importer (phlix-ui) missing still exits 1 via
   `missing-required=1`; present repos with missing/malformed manifests are
   `FAIL-REASON`. Exit codes 0/1/2; flags `--root`, `--pkg`,
-  `--today YYYY-MM-DD`, `--no-git`; deterministic sorted output; on-load
+  `--today YYYY-MM-DD`, `--no-git`; deterministic roster-ordered output; on-load
   CLI-style per the scripts/ symlink-unsafe-main-guard rule
   (test/generate-tokens.test.mjs backstop). Measured on the real trees
   2026-11-27: ANCHOR pkg-version=0.2.3 expected-ref=v0.2.3; latest-tag
@@ -437,6 +437,27 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Comment/doc-only, no behavior or artifact change.
 
 ### Fixed
+- (TOK-S16-fix1, pin-skew gate r1 cures — scripts/check-pin-skew.mjs +
+  test/pin-skew.test.mjs + README.md) S-tokens-16 round-1 review
+  (0 critical/0 major/2 minor/2 info): wording truth — the gate's RESULT
+  lines print in CONSUMERS roster order, not sorted (README and the
+  TOK-S16 entry said "deterministic and sorted"; the generator section's
+  identical claim is true of dist/tokens.json key sorting and was left
+  alone). New conviction: a manifest declaring `@phlix/tokens` in BOTH
+  `dependencies` and `devDependencies` with divergent values fails
+  `PIN-DUAL` — npm installs `dependencies`, so the merged read that let a
+  tolerating dev twin mask a skewing installed pin is gone (r1 proved the
+  masking false-green on scratch); byte-equal duals proceed unchanged.
+  Display clarity only: a consumed tolerance whose expiry has lapsed now
+  prints `state=ACTIVE-EXPIRED` in the roster line (conviction still
+  rides RESULT/SUMMARY/exit). README gained the roster-exclusion sentence
+  the script docblock points at (console/PHP-hosts/syncplay out by type)
+  and the `PIN-DUAL` status. Two new arms (scratch fixtures only):
+  dual-divergent convicts, dual-equal passes; the expiry-boundary arm now
+  also asserts `ACTIVE-EXPIRED`. Measured at this fix: real-tree run
+  VERDICT PASS rc=0 unchanged (ui carries only the devDeps entry);
+  test/pin-skew 16 passed; full battery 12 files / 260 tests (258 + 2
+  arms); `npm run build` rc=0 with zero src/dist drift.
 - (TOK-S03, contrast matrix) The AA guard now measures the muted text tier on
   elevated card surfaces and the badge text through the translucent accent
   wash (phlix-tokens-009). The per-theme contrast block grows from 18 pairs to

@@ -31,6 +31,12 @@
 // registry semver. A `#master` or `^0.2.0` pin is `UNKNOWN-FORM`: tag-form
 // is the estate law, and exotic forms are how split derivations hide.
 //
+// A manifest declaring the package in BOTH `dependencies` and
+// `devDependencies` with divergent values is `PIN-DUAL`: npm installs
+// `dependencies`, so a byte-different twin must never let the dev entry
+// mask the pin that actually ships. Byte-equal dual declarations are the
+// author's redundancy, not this gate's problem.
+//
 // EXPECTED_DIRECT is the grandfathered lag roster: a consumer that
 // legitimately trails the anchor carries a DATED entry (repo, accepted
 // pin, ISO expiry, reason). `expires` is the LAST day the lag is honored
@@ -126,6 +132,11 @@ export function classifyPin(raw) {
   const m = TAG_PIN_RE.exec(raw);
   if (m) return { kind: 'tag', ref: m[1] };
   return { kind: 'unknown', ref: raw };
+}
+
+/** Print a manifest value space-free so RESULT fields stay token-parseable. */
+function showVal(value) {
+  return typeof value === 'string' ? value : String(JSON.stringify(value) ?? 'undefined');
 }
 
 function parseArgv(argv) {
@@ -226,7 +237,23 @@ export function main(argv = process.argv.slice(2)) {
       lines.push(`FAIL-REASON ${repo}: malformed package.json (${error.message})`);
       continue;
     }
-    const raw = { ...(manifest.dependencies ?? {}), ...(manifest.devDependencies ?? {}) }[PKG_NAME];
+    const deps = manifest.dependencies ?? {};
+    const devDeps = manifest.devDependencies ?? {};
+    const inDeps = Object.hasOwn(deps, PKG_NAME);
+    const inDevDeps = Object.hasOwn(devDeps, PKG_NAME);
+    if (inDeps && inDevDeps && deps[PKG_NAME] !== devDeps[PKG_NAME]) {
+      // npm resolves a duplicate declaration by installing `dependencies` —
+      // a merged read would let the dev twin mask the pin that really ships.
+      skew += 1;
+      lines.push(
+        `RESULT repo=${repo} pin=${showVal(deps[PKG_NAME])} status=PIN-DUAL dev-pin=${showVal(devDeps[PKG_NAME])} ` +
+        `— ${PKG_NAME} declared in BOTH dependencies and devDependencies with divergent values; ` +
+        'npm installs dependencies, so the devDependencies entry was masking the effective pin — ' +
+        'collapse to one section (byte-equal duals pass)',
+      );
+      continue;
+    }
+    const raw = inDeps ? deps[PKG_NAME] : devDeps[PKG_NAME];
     const pin = classifyPin(raw);
     if (pin.kind === 'none') {
       if (REQUIRED_PIN.includes(repo)) {
@@ -272,7 +299,14 @@ export function main(argv = process.argv.slice(2)) {
 
   lines.push(`TOLERANCES size=${EXPECTED_DIRECT.length} hits=${EXPECTED_DIRECT.length - unsatisfiedTolerances.size} unsatisfied=${unsatisfiedTolerances.size}`);
   for (const t of EXPECTED_DIRECT) {
-    const state = unsatisfiedTolerances.has(t.repo) ? 'UNCONSUMED (nothing is pinned to this value anymore — remove the entry deliberately)' : 'ACTIVE';
+    let state = 'ACTIVE';
+    if (unsatisfiedTolerances.has(t.repo)) {
+      state = 'UNCONSUMED (nothing is pinned to this value anymore — remove the entry deliberately)';
+    } else if (today > t.expires) {
+      // Display clarity only (r1 INFO-2): the conviction rides the RESULT
+      // line, the summary and the exit code — never this word.
+      state = 'ACTIVE-EXPIRED';
+    }
     lines.push(`TOLERANCE repo=${t.repo} accepted=${t.accepted} expires=${t.expires} state=${state}`);
   }
   if (anchorDivergence) skew += 1;

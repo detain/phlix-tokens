@@ -459,6 +459,9 @@ nothing in the estate enforced pin equality. This gate walks the JS consumers
 `phlix-mobile-client`), reads each `@phlix/tokens` dependency pin, and
 requires every **direct** pin to equal the release anchor — the tag form
 `github:detain/phlix-tokens#vX.Y.Z` matching `package.json`'s own `version`.
+`phlix-console-client` (PHP TUI), the PHP hosts, and `phlix-syncplay` (its own
+registry package) declare no npm pin for this package and are out of this
+roster by type.
 
 - **Anchor + git probe.** The expected ref comes from this repo's
   `package.json` version; a `git tag --list 'v*' --sort=-v:refname` probe
@@ -473,7 +476,10 @@ requires every **direct** pin to equal the release anchor — the tag form
   until `expires`; the day after, the same pin prints `TOLERANCE-EXPIRED` and
   fails. Any pin behind the anchor that matches neither the anchor nor its
   repo's tolerated value fails as `PIN-SKEW` (or `UNKNOWN-FORM` for ranges
-  and branch refs, which hide split derivations by design).
+  and branch refs, which hide split derivations by design). A manifest that
+  declares the package in both `dependencies` and `devDependencies` with
+  divergent values fails `PIN-DUAL` — npm installs `dependencies`, so the
+  twin entry must never mask the effective pin (byte-equal duals pass).
 - **Honest skips, no vacuous greens.** Absent sibling repos print
   `SKIP-SAFE` and count in `skipped-repos=`; if the skipped repo is the sole
   required importer (`phlix-ui`) the run still fails with
@@ -487,7 +493,8 @@ requires every **direct** pin to equal the release anchor — the tag form
   usage/config error. Flags: `--root DIR` (estate root, default: parent of
   this repo), `--pkg FILE` (anchor manifest, default: this repo's
   `package.json`), `--today YYYY-MM-DD` (date injection for boundary tests),
-  `--no-git`. Output is deterministic and sorted; `test/pin-skew.test.mjs`
+  `--no-git`. Output is deterministic — RESULT lines print in the CONSUMERS
+  roster order declared in the script; `test/pin-skew.test.mjs`
   pins the real-tree literals and mutates scratch fixtures for teeth.
 
 ## Scripts
