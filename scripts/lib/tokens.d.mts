@@ -10,13 +10,13 @@
  *
  * This file declares only the surface imported from TYPESCRIPT (test/tokens.test.ts
  * and, since phlix-tokens-024, test/selector-twins.test.ts).
- * The module exports more than this — buildTokens, assertNonVacuous, renderJson,
- * renderTs, classify, stripComments, resolveMap, deriveThemeNames,
- * DENSITY_NAMES, NON_TOKEN_CSS, FILE_FAMILY — consumed by plain-`.mjs` callers
- * (scripts/generate-tokens.mjs, test/generate-tokens.test.mjs) that TypeScript
- * never type-checks. Add a declaration here BEFORE importing any of those from a
- * `.ts` file; a declaration with no TypeScript consumer is a lie waiting to
- * drift, so the list is kept deliberately short rather than exhaustive.
+ * The module exports more than this — assertNonVacuous, classify, stripComments,
+ * resolveMap, deriveThemeNames, DENSITY_NAMES, NON_TOKEN_CSS, FILE_FAMILY —
+ * consumed by plain-`.mjs` callers (scripts/generate-tokens.mjs,
+ * test/generate-tokens.test.mjs) that TypeScript never type-checks. Add a
+ * declaration here BEFORE importing any of those from a `.ts` file; a
+ * declaration with no TypeScript consumer is a lie waiting to drift, so the
+ * list is kept deliberately short rather than exhaustive.
  */
 
 /**
@@ -71,3 +71,31 @@ export function attributeSelectorScan(attr: string): RegExp;
  * `attributeSelectorPattern` (phlix-tokens-024).
  */
 export const THEME_SELECTOR_RE: RegExp;
+
+/**
+ * The token model produced by `buildTokens`: `tokens` keyed by family
+ * (`base`, per-theme, spacing/radius/motion/typography, and the two
+ * per-name sub-maps `shadow` / `density`), plus `themes` — the flat
+ * base-∪-theme merge per theme name that both renderers consume.
+ * (S-tokens-09: declared for the in-repo regeneration-drift pin in
+ * test/tokens.test.ts, which re-derives the committed artifacts with these
+ * exact functions.)
+ */
+export interface BuiltTokens {
+  tokens: Record<string, Record<string, string> | Record<string, Record<string, string>>>;
+  themes: Record<string, Record<string, string>>;
+}
+
+/**
+ * Fold parsed per-file rule blocks into the token model. Pure — every input
+ * arrives as a string; reads no files, writes nothing. Throws on a
+ * `[data-theme`-bearing selector that classifies to nothing
+ * (phlix-tokens-021) and on over-nested var() fallbacks (B4).
+ */
+export function buildTokens(files: Array<{ name: string; css: string }>): BuiltTokens;
+
+/** Render src/tokens.generated.json content: JSON.stringify 2-space + '\n'. Pure. */
+export function renderJson(built: BuiltTokens): string;
+
+/** Render src/tokens.generated.ts content (AUTO-GENERATED banner + consts). Pure. */
+export function renderTs(built: BuiltTokens): string;

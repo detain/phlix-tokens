@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -268,16 +268,104 @@ describe('tokens object', () => {
   });
 });
 
-describe('generated json round-trips', () => {
-  it('matches the tokens/themes shape on disk', () => {
-    const jsonPath = join(__dirname, '..', 'src', 'tokens.generated.json');
-    const data = JSON.parse(readFileSync(jsonPath, 'utf8')) as {
+// ---------------------------------------------------------------------------
+// S-tokens-09 / phlix-tokens-005 — FULL regeneration-drift pin.
+//
+// The guard this replaces SAMPLED the generated json: three keys against the
+// runtime import. Sampling is exactly the blind spot the finding names — a
+// drift on any un-sampled key (the 9ec4298 class, values changing without the
+// commit subject saying so) sailed through, and the exit-0 no-op generator era
+// made CI's own `git diff --exit-code` gate compare the artifact against
+// ITSELF. These pins move the whole loop INSIDE the battery: every committed
+// artifact that the build produces from repo sources is re-derived in memory
+// with the repo's own pure pipeline functions (scripts/lib/tokens.mjs —
+// side-effect free by construction, so importing it can never touch the tree)
+// and compared byte-for-byte. Any future generator/template/CSS change that
+// does not re-bless the committed artifacts reddens HERE, on every key.
+//
+//   src/css/*.css --buildTokens→renderJson--> src/tokens.generated.json
+//   ...           --buildTokens→renderTs  --> src/tokens.generated.ts
+//   (build-css copy law)-------------------> dist/tokens.json, dist/css/*.css
+//   src/css/index.css + relative @imports -> dist/style.css
+//
+// The vite-built JS bundles (dist/phlix-tokens.{js,cjs}, *.d.ts) need the real
+// toolchain; `npm run build && git diff --exit-code` in ci.yml owns that half,
+// unchanged.
+// ---------------------------------------------------------------------------
+import { buildTokens, renderJson, renderTs } from '../scripts/lib/tokens.mjs';
+
+const CSS_DIR = join(__dirname, '..', 'src', 'css');
+const DIST_DIR = join(__dirname, '..', 'dist');
+
+/** Fresh in-memory regeneration of the token model from the CSS SSOT —
+ *  the exact input list scripts/generate-tokens.mjs feeds buildTokens. */
+function regenerate() {
+  const names = readdirSync(CSS_DIR).filter((f) => f.endsWith('.css')).sort();
+  expect(names.length, 'src/css must contain the family stylesheets').toBeGreaterThanOrEqual(8);
+  return buildTokens(names.map((name) => ({ name, css: readFileSync(join(CSS_DIR, name), 'utf8') })));
+}
+
+describe('regeneration drift — committed bytes vs in-memory rebuild (S-tokens-09)', () => {
+  it('src/tokens.generated.json is the FULL renderJson of a fresh buildTokens', () => {
+    const committed = readFileSync(join(__dirname, '..', 'src', 'tokens.generated.json'), 'utf8');
+    expect(committed).toBe(renderJson(regenerate()));
+  });
+
+  it('dist/tokens.json is byte-identical to the same regeneration (build-css copy law)', () => {
+    const committed = readFileSync(join(DIST_DIR, 'tokens.json'), 'utf8');
+    expect(committed).toBe(renderJson(regenerate()));
+  });
+
+  it('src/tokens.generated.ts is the FULL renderTs of a fresh buildTokens', () => {
+    const committed = readFileSync(join(__dirname, '..', 'src', 'tokens.generated.ts'), 'utf8');
+    expect(committed).toBe(renderTs(regenerate()));
+  });
+
+  it('the committed JSON deep-equals the runtime exports on EVERY key (supersedes the sampled round-trip)', () => {
+    const data = JSON.parse(
+      readFileSync(join(__dirname, '..', 'src', 'tokens.generated.json'), 'utf8'),
+    ) as {
       tokens: typeof tokens;
       themes: Record<string, Record<string, string>>;
     };
-    expect(data.tokens.nocturne['--bg']).toBe(tokens.nocturne['--bg']);
-    expect(data.themes.nocturne['--accent']).toBe(resolveTheme('nocturne')['--accent']);
+    // was: one sampled key per leg; now: the whole map, every family, every value
+    expect(data.tokens).toEqual(tokens);
+    // the theme-key ORDER law carried over verbatim from the sampled guard
     expect(Object.keys(data.themes)).toEqual(['nocturne', 'daylight', 'midnight']);
+    expect(data.themes).toEqual({
+      nocturne: resolveTheme('nocturne'),
+      daylight: resolveTheme('daylight'),
+      midnight: resolveTheme('midnight'),
+    });
+  });
+
+  it('dist/css/*.css are verbatim byte copies of src/css/*.css — same set, no orphans', () => {
+    const srcNames = readdirSync(CSS_DIR).filter((f) => f.endsWith('.css')).sort();
+    const distNames = readdirSync(join(DIST_DIR, 'css')).filter((f) => f.endsWith('.css')).sort();
+    expect(distNames).toEqual(srcNames); // a stale/extra shipped stylesheet reddens here
+    for (const name of srcNames) {
+      expect(
+        readFileSync(join(DIST_DIR, 'css', name), 'utf8'),
+        `dist/css/${name} drifted from its src/css twin`,
+      ).toBe(readFileSync(join(CSS_DIR, name), 'utf8'));
+    }
+  });
+
+  it('dist/style.css is index.css with its relative @imports inlined — and carries none left', () => {
+    const committed = readFileSync(join(DIST_DIR, 'style.css'), 'utf8');
+    // Same transform as scripts/build-css.mjs step 2, kept here deliberately
+    // small: build-css is CLI-and-write, so it cannot be imported; if its
+    // inlining law changes, this mirror reddens in the SAME commit that would
+    // change the artifact — which is the point of the pin.
+    const indexSrc = readFileSync(join(CSS_DIR, 'index.css'), 'utf8');
+    const importRe = /@import\s+['"]\.\/([\w.-]+\.css)['"];?\s*/g;
+    const inlined = indexSrc.replace(importRe, (_m, rel: string) => {
+      const body = readFileSync(join(CSS_DIR, rel), 'utf8');
+      return `/* ---- inlined: ${rel} ---- */\n${body}\n`;
+    });
+    expect(committed).toBe(inlined);
+    // self-containment: no raw @import statement survives into the shipped sheet
+    expect(/^\s*@import\s/m.test(committed)).toBe(false);
   });
 });
 

@@ -7,6 +7,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- (TOK-S09, full regeneration-drift pin — sampled json round-trip replaced)
+  phlix-tokens-005: the 'generated json round-trips' guard SAMPLED three keys
+  of src/tokens.generated.json against the runtime import — the exact blind
+  spot the 9ec4298 class exploited, a value drifting on every un-sampled key
+  with nothing reddening. Replaced by six byte-exact pins in
+  test/tokens.test.ts: the committed artifacts are re-derived IN MEMORY with
+  the repo's own pure pipeline functions (buildTokens/renderJson/renderTs from
+  scripts/lib/tokens.mjs — side-effect free by construction, importing can
+  never touch the tree) and deep-compared. src/tokens.generated.json and
+  dist/tokens.json vs renderJson; src/tokens.generated.ts vs renderTs; the
+  JSON-vs-runtime-export equality is now the WHOLE map (the sampled keys' laws
+  kept, including the theme-key ORDER pin); every dist/css/*.css vs its
+  src/css twin under same-set/no-orphan equality; and dist/style.css vs the
+  same @import-inlining transform build-css applies, plus its no-leftover-
+  @import law. The vite-built JS bundles stay under ci.yml's
+  `npm run build && git diff --exit-code`, unchanged. The artifacts were
+  byte-clean at landing — probe and a full `npm run build` in a scratch clone
+  both re-derived diff-clean — so NO re-blessing rode this commit; the pin is
+  green at parent. Mutation-proven on a scratch copy seven ways: a generator
+  indent 2→4 reddens both json pins; committed src-json and dist-copy byte
+  tampers each redden exactly their own pin; a dist/css tamper and a
+  hand-edited dist/style.css redden the copy/self-containment pins; an orphan
+  dist/css file reddens set equality; and the finding's flagship — a src/css
+  value change with no re-bless — reddens ALL five artifact pins.
+  scripts/lib/tokens.d.mts gains the buildTokens/renderJson/renderTs
+  (+BuiltTokens) declarations its own header prescribes before any .ts import.
+  Palette values untouched: colors.css and every artifact byte-ident.
+  Battery 221→226 tests (+5 in the converted describe), 9 files, zero
+  failures; tsc and eslint clean.
 - (TOK-S08, ACCENT_INK_LIGHT ↔ --amber-50 cross-theme pin — light-side parity)
   phlix-tokens-023: accent.ts documents the light ink as the ramp's own
   `--amber-50`, but that equality was asserted only JS-side — literal/const
