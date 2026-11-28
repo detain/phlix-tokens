@@ -27,8 +27,9 @@
 //     `GIT-UNKNOWN ... NOT verified` — disclosed, never a silent cross-check
 //     pass.
 //   When both oracles speak and disagree, the release ritual itself is out
-//   of sync: `ANCHOR-DIVERGENCE` and exit 1. A master ahead of the newest
-//   tag is NORMAL between rituals: `master-commits-since-anchor=N` is
+//   of sync: the `GIT` line prints `divergence=yes`, the skew tally counts
+//   it, and the run exits 1. A master ahead of the newest tag is NORMAL
+//   between rituals: `master-commits-since-anchor=N` is
 //   printed for disclosure and never fails the gate — pinning to an
 //   untagged master would be the S181 law's opposite, not its enforcement.
 //

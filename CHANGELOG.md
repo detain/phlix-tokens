@@ -437,6 +437,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Comment/doc-only, no behavior or artifact change.
 
 ### Fixed
+- (TOK-S16-fix3, pin-skew gate docblock truth — scripts/check-pin-skew.mjs)
+  The r1 review's sole Minor: the anchor docblock presented
+  `ANCHOR-DIVERGENCE` as the emitted line for an oracle disagreement, but
+  no output path ever prints that token (grep census: prose only). The
+  docblock now quotes the real literals — the `GIT` line prints
+  `divergence=yes`, the skew tally counts it, the run exits 1 — matching
+  what the script and its tests already assert. Test-title usage of the
+  concept name stays (verdict-adjudicated); the landing entry's narrative
+  mention describes those test titles and remains true, untouched under
+  the verbatim-history rule. Docs-only: behavior byte-identical; measured
+  after the reword — real-tree run VERDICT PASS rc=0, full battery
+  12 files / 263 tests (unchanged), `npm run build` rc=0 zero src/dist
+  drift.
 - (TOK-S16-fix2, pin-skew gate r1 follow-on cures — scripts/check-pin-skew.mjs +
   test/pin-skew.test.mjs + README.md) S-tokens-16 round-1 follow-on review
   (0 critical/0 major/3 minor/4 info; its line coordinates pre-dated the
