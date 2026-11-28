@@ -437,6 +437,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Comment/doc-only, no behavior or artifact change.
 
 ### Fixed
+- (TOK-S17, consumer fallback standardization — phlix-ui + phlix-tizen
+  clients, package unchanged) phlix-tokens-016 Med: three surfaces carried
+  var() fallbacks that no theme ever defined, silently rendering competitor
+  palettes wherever the names were absent. phlix-ui Button.vue danger states
+  forked on `var(--danger, #dc2626)`/`--danger-hover #b91c1c`/`--danger-active
+  #991b1b` (Tailwind red-600/700/800) and WhoIsWatching.vue inline errors on
+  `var(--danger, #e5484d)` (Radix red); --danger is defined nowhere in the
+  package or any theme, so every consumer rendered the fork. Now canonical
+  `var(--error)` (#ef5e57 Nocturne / #ad3530 daylight — theme-correct where
+  the Tailwind literal was not); Button hover/active shade steps derive from
+  --error via color-mix with a flat --error pre-Chrome-111 fallback.
+  phlix-tizen RecommendationCard.vue dropped twelve fallbacks whose vars the
+  vendored palette defines per theme (--surface-2/--surface-3/
+  --border-subtle/--border-strong/--accent-ring/--accent/--text/--text-muted,
+  fork values were Tailwind-zinc/amber) and its `--accent-dim` chip background
+  (undefined name; fallback rgba(245,158,11,0.15) = amber-500@15%) onto the
+  package's canonical `var(--accent-soft)` (rgba(245,165,36,0.14) Nocturne).
+  No package API, token set or dist change in this repo — this entry records
+  the consumers now speaking token truth (S-tokens-16 era made package
+  values canonical; this step removed the hidden forks that contradicted it).
 - (TOK-S16-erratum, truthful review provenance for the S-tokens-16 fix
   chain — CHANGELOG.md + test/pin-skew.test.mjs) The r2 review
   (0 critical/0 major/1 minor/2 info) found that the TOK-S16-fix1 and
