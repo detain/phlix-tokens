@@ -398,6 +398,84 @@ editing CSS, regenerate **both** (`npm run generate && npm run generate:referenc
 The committed doc is pinned against a rebuild by
 `test/token-reference.test.mjs`, so a stale reference fails the suite.
 
+## Releases
+
+How a `vX.Y.Z` tag comes to exist, and what depends on it. The mechanics of
+what a token change cascades into live in "Releasing tokens — the cascade"
+below; this section is the cadence and custody policy around it.
+
+**Who cuts tags, and when.** Release cuts are an **owner ritual**, not a
+lane step. Every published tag is an annotated tag object tagged under the
+house identity, peeling to a `chore(release)` commit that names its own
+authorization: the v0.2.3 peel (`cfae43fd`, dated 2026-11-06) records
+"TAGGATE LW-086 (owner pre-authorized, ruling 20)", and cites the v0.2.2
+peel (`1a1ee0a`) as the cut-recipe precedent. Cadence: a lane never demands
+a tag. Fix waves accumulate commits on `master` (and CHANGELOG entries
+under `[Unreleased]`, below); the owner authorizes a cut when a batch is
+complete — typically when consumers need a publishable anchor — and
+orchestrates the tag push. The version digit follows the measured facts,
+same as the release-note wording law below: a cut whose value-carrying
+bytes are held ("colors.css byte-held in range (server parity sha
+unaffected)", the v0.2.3 tag message) is a patch/train continuation, while
+anything touching the frozen CSS surface is a breaking cascade by the laws
+quoted there — that decision travels to the ritual with the changes and is
+never smuggled in on a docs wave.
+
+**The cut ritual** (as recorded on the two most recent release commits):
+
+1. Rotate the version fields — `package.json` plus `package-lock.json`
+   ("version fields (package.json + lock, 3 fields)", `cfae43fd`). The
+   pin-skew gate's anchor oracle reads exactly this manifest — "the file
+   the release ritual bumps in the same commit it tags"
+   (`scripts/check-pin-skew.mjs` header) — so manifest and tag always move
+   together; the gate's `divergence` line convicts any cut that breaks the
+   pairing.
+2. Roll up the CHANGELOG: entries bank under the standing `## [Unreleased]`
+   heading while a wave runs, and the cut inserts a new dated
+   `## [X.Y.Z] - YYYY-MM-DD` section below `[Unreleased]` — "CHANGELOG
+   [0.2.3] section insert-only under [Unreleased]" (`cfae43fd`). History is
+   verbatim: past version sections are never rewritten; corrections land as
+   new entries. The file's own header declares the envelope — Keep a
+   Changelog 1.1.0 + Semantic Versioning.
+3. Rotate the README install snippet to the fresh tag — "README install
+   snippet rotated to #v0.2.3 (LW-027 law)" (`cfae43fd`).
+4. Re-run the gates at the exact tip (fresh `npm ci`; generate no-op;
+   `dist` diff-clean under the build), commit `chore(release): vX.Y.Z`,
+   push `master`, then create the annotated tag and push that single ref.
+
+**Consumer-bump coordination order.** After a tag, the custody chain is the
+one this README already lays out: land here → push → tag → **phlix-server**
+re-pin (composer package pin + `ColorsCssParityTest`
+sha/transcription/allowlist rotation, in its own lane) → **phlix-hub**
+vendored-palette fixture regenerated in the same move
+(`Fixtures/dump-phlix-tokens-palette.php`; hub's own drift gate convicts a
+stale fixture — runbook step 7) → **phlix-ui** tag-pin bump → the
+tizen/windows clients pick the new bytes up transitively by re-pinning the
+ui tag rather than this package (they carry no direct `@phlix/tokens`
+dependency, and `scripts/check-pin-skew.mjs` enforces direct-pin equality
+across the JS roster it walks). This is the cascade shape the
+S-tokens-16/S-tokens-20-era rows established: package anchor first,
+byte-pinned PHP hosts next, the npm consumer last, other clients behind ui.
+
+**Debt state and resolution (dated reading, 2026-11-27).** The latest
+published tag is `v0.2.3` — `git describe --tags --abbrev=0` answers it,
+peel `cfae43fd` — and this repo's manifest matches at `0.2.3`, so the
+gate's two anchor oracles agree. `master` runs untagged ahead of the cut:
+41 commits by `git rev-list --count $(git describe --tags --abbrev=0)..HEAD`
+measured while this section was written — every landing ticks the number
+up, and the planning-era snapshot that cited a 14-commit gap is a stale
+reading, not a target. The state is tolerated, not drift: `phlix-ui` sits
+on `#v0.2.1` only under the pin-skew gate's dated tolerance
+(`accepted=v0.2.1 expires=2027-03-31`), `phlix-server` vendors the `v0.2.3`
+archive tarball, and the `[Unreleased]` bank is the standing ledger of what
+a cut would carry. Resolution: the next owner-authorized cut under this
+ritual absorbs the bank, and lands together with retiring the ui tolerance
+and the deferred bump leg ("the bump rides S-tokens-16b at the next tag",
+CHANGELOG [Unreleased]). No tag here is forward-dated: `v0.2.3` is the live
+head of the tag list as of today, and the figures above are measurements,
+not promises — the consumers' manifests remain the pin truth, exactly as
+the Install section says.
+
 ## Releasing tokens — the cascade
 
 `npm run generate && npm run build` ends this repo's job, but both consumers pin
