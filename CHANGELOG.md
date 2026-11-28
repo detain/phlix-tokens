@@ -6,6 +6,41 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- (TOK-S14, consumer-reference gate — scripts/check-consumer-refs.mjs +
+  test/consumer-refs.test.mjs) phlix-tokens-003 High: a no-fallback
+  `var(--x)` in a web consumer that resolves nowhere renders dead CSS
+  silently — nothing in this repo checked consumer references. New gate
+  walks `src/` of phlix-ui, phlix-tizen-client and phlix-console-client,
+  extracts every bare `var(--name)` use (fallback forms never count),
+  subtracts each consumer's local definitions (CSS declarations, quoted
+  style keys, `setProperty`) and resolves the remainder against the 142
+  canonical names in `dist/tokens.json`. Measured 2026-11-27: phlix-ui
+  6009 use-sites / 139 distinct names → 21 undefined; phlix-tizen-client
+  21 use-sites → 0; phlix-console-client 0 use-sites (PHP TUI). The 21
+  ride consumer-side follow-up rows per the plan's soft-order note and are
+  grandfathered as an EXACT `EXPECTED_DEFERRED` roster (names + occurrence
+  counts) — `DEFERRED` lines pass, any new unresolvable name prints
+  `NEW-VIOLATION` and exits 1. Skip-safe: a sibling whose `src/` is absent
+  prints a loud `SKIP-SAFE` line counted in `skipped-repos=`, never a
+  silent green. test/consumer-refs.test.mjs (vitest, 10 cases) pins the
+  real trees exactly (canonical census 142; per-repo
+  undefined/deferred/new and skipped=0; roster 1:1 names and counts;
+  VERDICT PASS; zero NEW-VIOLATION/SKIP-SAFE lines) with the roster
+  transcribed in the test — the script's own export is never imported as
+  input — and proves the mechanics on scratch trees only: a planted bare
+  `var(--s14-planted-xyz)` convicts `NEW-VIOLATION uses=1` + exit 1 +
+  `VERDICT FAIL`, the same name with a fallback passes clean, a rostered
+  name in scratch counts as deferred (and `unsatisfied=20` in the roster
+  header), two sites of one name count `uses=2`, absent `src/` emits the
+  loud skip lines, an unreadable tokens file exits 2. The gate runs
+  on-load CLI-style per the scripts/ symlink-unsafe-main-guard rule
+  (test/generate-tokens.test.mjs backstop), and the suite re-pins the
+  full battery at 11 files / 243 tests. `dist/tokens.json` untouched —
+  the gate reads it, and the lane's byte-clean check holds. README gains a
+  Consumer-reference gate section (what it checks, grandfathering,
+  skip-safe semantics, exit codes).
+
 ### Changed
 - (TOK-S12, README Naming laws → executable pins — naming-laws suite)
   phlix-tokens-006: the Naming section was prose-only — the grammar

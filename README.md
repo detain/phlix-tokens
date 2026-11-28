@@ -420,6 +420,35 @@ the living contract, never README lore: this section quotes no live pin — the
 `5500d70b` citation above is historical narrative — so it cannot rot on the
 next re-pin.
 
+## Consumer-reference gate
+
+`node scripts/check-consumer-refs.mjs` — the executable half of phlix-tokens-003:
+every `var(--x)` **without a fallback** in the web consumers' source must
+resolve to a real custom property. It walks `src/` of `phlix-ui`,
+`phlix-tizen-client` and `phlix-console-client` (sibling checkouts of this
+repo), extracts every bare `var(--name)` use — fallback forms like
+`var(--x, #fff)` never count — subtracts each consumer's own local
+definitions (CSS declarations, quoted style keys, `setProperty`), and
+resolves the remainder against the 142 canonical names in
+`dist/tokens.json`.
+
+- **Grandfathered roster.** 21 names measured dead in `phlix-ui` on
+  2026-11-27 (e.g. `--transition-fast`, `--color-fg`, `--space-7`) ride
+  consumer-side follow-up rows; the gate lists them as `DEFERRED` and
+  passes. The roster is pinned EXACT — names and occurrence counts — by
+  `test/consumer-refs.test.mjs` against the real trees, so a consumer fix
+  landing, fresh drift, or a roster that quietly rots stale all redden the
+  test rather than the prose. Any *new* unresolvable name is printed as
+  `NEW-VIOLATION` and fails the gate.
+- **Skip-safe, never silent.** A sibling checkout whose `src/` is absent
+  (e.g. a shallow CI clone) prints a loud `SKIP-SAFE` line and is counted
+  in `skipped-repos=` — the run is disclosed as partial, never reported as
+  a clean green.
+- **Exit codes:** `0` no new violations, `1` new violation(s), `2`
+  usage/config error (unreadable tokens file). Flags: `--root DIR`
+  (estate root, default: parent of this repo), `--tokens FILE` (default
+  `dist/tokens.json`). Output is deterministic and sorted.
+
 ## Scripts
 
 | script           | purpose                                                     |
