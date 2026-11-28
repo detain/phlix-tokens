@@ -449,6 +449,47 @@ resolves the remainder against the 142 canonical names in
   (estate root, default: parent of this repo), `--tokens FILE` (default
   `dist/tokens.json`). Output is deterministic and sorted.
 
+## Pin-skew gate
+
+`node scripts/check-pin-skew.mjs` — the executable half of phlix-tokens-013:
+a split pin (`phlix-ui` on `#v0.2.1` while `phlix-server` anchors `#v0.2.3`)
+means two shipped products derive accent colors from different code, and
+nothing in the estate enforced pin equality. This gate walks the JS consumers
+(`phlix-ui`, `phlix-tizen-client`, `phlix-windows-client`,
+`phlix-mobile-client`), reads each `@phlix/tokens` dependency pin, and
+requires every **direct** pin to equal the release anchor — the tag form
+`github:detain/phlix-tokens#vX.Y.Z` matching `package.json`'s own `version`.
+
+- **Anchor + git probe.** The expected ref comes from this repo's
+  `package.json` version; a `git tag --list 'v*' --sort=-v:refname` probe
+  reports the latest published tag and the untagged-master distance as
+  informational lines (`master-commits-since-anchor=`), and only a
+  published-tag-behind-anchor divergence counts toward skew. `--no-git`
+  prints `GIT skipped=1`; an unreadable repo prints `GIT-UNKNOWN`.
+- **Dated tolerance, never an undated excuse.** Between owner tag rituals a
+  consumer may lawfully lag: `EXPECTED_DIRECT` carries
+  `phlix-ui accepted=v0.2.1 expires=2027-03-31` ("lagging — bump at next
+  tokens tag (owner ritual)"). A tolerated pin prints `TOLERATED` and passes
+  until `expires`; the day after, the same pin prints `TOLERANCE-EXPIRED` and
+  fails. Any pin behind the anchor that matches neither the anchor nor its
+  repo's tolerated value fails as `PIN-SKEW` (or `UNKNOWN-FORM` for ranges
+  and branch refs, which hide split derivations by design).
+- **Honest skips, no vacuous greens.** Absent sibling repos print
+  `SKIP-SAFE` and count in `skipped-repos=`; if the skipped repo is the sole
+  required importer (`phlix-ui`) the run still fails with
+  `missing-required=1` — a gate that verified nothing never reports clean.
+  A present repo with a missing or malformed `package.json` is a `FAIL-REASON`.
+- **Non-npm anchors are disclosed, not verified here:** `phlix-server` pins
+  the CSS bytes through `tests/Unit/Theming/ColorsCssParityTest.php`
+  (`TOKENS_COMMIT`/`COLORS_CSS_SHA256`); that rotation belongs to the
+  server's own re-pin lane.
+- **Exit codes:** `0` no skew, `1` skew/expiration/required-missing, `2`
+  usage/config error. Flags: `--root DIR` (estate root, default: parent of
+  this repo), `--pkg FILE` (anchor manifest, default: this repo's
+  `package.json`), `--today YYYY-MM-DD` (date injection for boundary tests),
+  `--no-git`. Output is deterministic and sorted; `test/pin-skew.test.mjs`
+  pins the real-tree literals and mutates scratch fixtures for teeth.
+
 ## Scripts
 
 | script           | purpose                                                     |

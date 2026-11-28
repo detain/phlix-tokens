@@ -7,6 +7,52 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- (TOK-S16, pin-skew gate — scripts/check-pin-skew.mjs +
+  test/pin-skew.test.mjs) phlix-tokens-013 Med: split pins were enforced
+  nowhere — phlix-ui carried `github:detain/phlix-tokens#v0.2.1` while the
+  package sat at 0.2.3, meaning consumers could derive accent colors from
+  different code with nothing reddening. New gate walks the four JS
+  consumers' `package.json` (phlix-ui, phlix-tizen-client,
+  phlix-windows-client, phlix-mobile-client) and requires every direct
+  `@phlix/tokens` pin to equal the release anchor — tag form
+  `github:detain/phlix-tokens#vX.Y.Z` matching the anchor manifest's
+  `version` — with a git probe (`tag --list 'v*' --sort=-v:refname`) that
+  reports the latest published tag and untagged-master distance as
+  informational lines and counts only a published-tag-behind-anchor
+  divergence into skew. Dated tolerance instead of an undated excuse:
+  `phlix-ui accepted=v0.2.1 expires=2027-03-31` ("lagging — bump at next
+  tokens tag (owner ritual)"); a tolerated pin passes until `expires`
+  (inclusive), the day after it fails `TOLERANCE-EXPIRED`, any pin behind
+  the anchor matching neither anchor nor tolerated value fails `PIN-SKEW`,
+  and ranges/branch refs fail `UNKNOWN-FORM`. Vacuous-green defense: absent
+  siblings print `SKIP-SAFE` and count `skipped-repos=`, but the sole
+  required importer (phlix-ui) missing still exits 1 via
+  `missing-required=1`; present repos with missing/malformed manifests are
+  `FAIL-REASON`. Exit codes 0/1/2; flags `--root`, `--pkg`,
+  `--today YYYY-MM-DD`, `--no-git`; deterministic sorted output; on-load
+  CLI-style per the scripts/ symlink-unsafe-main-guard rule
+  (test/generate-tokens.test.mjs backstop). Measured on the real trees
+  2026-11-27: ANCHOR pkg-version=0.2.3 expected-ref=v0.2.3; latest-tag
+  v0.2.3 divergence=no master-commits-since-anchor=34; phlix-ui TOLERATED;
+  tizen/windows/mobile NO-DIRECT-PIN (transitive via the @phlix/ui bundle);
+  SUMMARY exact=0 tolerated=1 no-pin=3 skew=0 missing-required=0 — VERDICT
+  PASS. Honest deferral: the plan's pin-bump leg (ui → a new tag) has no
+  target — latest published tag is v0.2.3 while master runs untagged ahead,
+  and tag cuts are owner rituals — so ui stays on v0.2.1 under the dated
+  tolerance; the bump rides S-tokens-16b at the next tag. Companion
+  phlix-ui commit [S-tokens-16] deletes the forked accent derivation
+  (phlix-tokens-002 High) and consumes the package's `deriveAccentVars`.
+  test/pin-skew.test.mjs (14 cases) pins the real-tree literals with the
+  roster transcribed in the test (the script's own export is never imported
+  as input) and proves mechanics on scratch fixtures only: EXACT pass,
+  inclusive boundary, expiry-day conviction, regressed-pin `PIN-SKEW` with
+  `tolerated-value=` line, three unknown forms, required `PIN-MISSING`,
+  soft-skip pass with every line "NOT verified", required-absent despite the
+  skip line, malformed/absent manifest FAIL-REASONs, `ANCHOR-DIVERGENCE`
+  tamper, four usage exit-2 arms. Battery re-pins at 12 files / 258 tests
+  (243 + 14 new + 1 row — generate-tokens.test.mjs's parameterized
+  no-main-guard walk over scripts/ picks up check-pin-skew.mjs as a
+  characterization case). README gains a Pin-skew gate section.
 - (TOK-S14, consumer-reference gate — scripts/check-consumer-refs.mjs +
   test/consumer-refs.test.mjs) phlix-tokens-003 High: a no-fallback
   `var(--x)` in a web consumer that resolves nowhere renders dead CSS

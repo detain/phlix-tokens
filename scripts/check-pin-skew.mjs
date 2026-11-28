@@ -1,0 +1,291 @@
+/**
+ * @copyright 2026 Joe Huss <detain@interserver.net>
+ */
+
+// Pin-skew gate (S-tokens-16, finding phlix-tokens-013).
+//
+// @phlix/tokens ships to the estate as a github-tag pin (`github:
+// detain/phlix-tokens#vX.Y.Z`) — the S181-era law that tag-form pins are
+// required. Finding phlix-tokens-013 measured that this law was enforced
+// NOWHERE: phlix-ui sat on `#v0.2.1` while the published anchor was already
+// `v0.2.3`, and nothing reddened. A silent split pin means two derivations
+// of the same palette live in production — exactly the fork-drift class
+// phlix-tokens-002 just burned down. This gate makes the split loud.
+//
+// Anchor resolution, two oracles that must agree:
+//   - the package manifest version (`--pkg`, default: this repo's
+//     package.json) — the file the release ritual bumps in the same commit
+//     it tags, so it is hermetic and host-independent;
+//   - the highest `v*` git tag in this checkout (`git tag --list v*
+//     --sort=-v:refname`) — the publish-side truth. When git is unavailable
+//     (bare extraction, no .git) the line prints `GIT-UNKNOWN ... NOT
+//     verified` — disclosed, never a silent cross-check pass.
+//   When both oracles speak and disagree, the release ritual itself is out
+//   of sync: `ANCHOR-DIVERGENCE` and exit 1. A master ahead of the newest
+//   tag is NORMAL between rituals: `master-commits-since-anchor=N` is
+//   printed for disclosure and never fails the gate — pinning to an
+//   untagged master would be the S181 law's opposite, not its enforcement.
+//
+// Every consumer's DIRECT dependency on the package must name exactly
+// `github:detain/phlix-tokens#v<anchor>` — no ranges, no branches, no
+// registry semver. A `#master` or `^0.2.0` pin is `UNKNOWN-FORM`: tag-form
+// is the estate law, and exotic forms are how split derivations hide.
+//
+// EXPECTED_DIRECT is the grandfathered lag roster: a consumer that
+// legitimately trails the anchor carries a DATED entry (repo, accepted
+// pin, ISO expiry, reason). `expires` is the LAST day the lag is honored
+// (equality with `--today` passes; the day after convicts `TOLERANCE-
+// EXPIRED`). A lagging pin that is not the tolerated value convicts
+// `PIN-SKEW` — the tolerance buys time for ONE measured value, not freedom
+// to drift anywhere. Today this roster exists because the S-tokens-16
+// pin-bump leg has no target: master is far ahead of `v0.2.3` untagged and
+// tag cuts are owner release-ritual actions, so phlix-ui consumes the
+// honest latest PUBLISHED derivation (`v0.2.1` was actually installed in
+// its tree) and bumps when the next tag exists. When the bump lands the
+// entry prints unsatisfied in the roster header — visible debt, never a
+// silent green — until it is deliberately removed.
+//
+// Non-npm anchors are NOT verified here and the line says so: phlix-server
+// pins the CSS bytes through tests/Unit/Theming/ColorsCssParityTest.php
+// (TOKENS_COMMIT/COLORS_CSS_SHA256) — that rotation belongs to the
+// server's own re-pin lane, per the plan rider.
+//
+// Skip-safe: a consumer repo absent at --root prints a loud `SKIP-SAFE`
+// line and is counted in `skipped-repos=` — the run is disclosed as
+// partial, never reported as a clean green (a REQUIRED_PIN consumer
+// cannot be skipped away silently either: `phlix-ui` missing means its
+// RESULT is required-missing, exit 1). A present repo without
+// package.json, or with malformed JSON, is a FAIL — those trees exist on
+// the estate today; their absence is breakage, not variance.
+//
+// Usage: node scripts/check-pin-skew.mjs [--root DIR] [--pkg FILE]
+//        [--today YYYY-MM-DD] [--no-git]
+// Exit codes: 0 no skew (tolerances honored), 1 skew/violation,
+// 2 usage/config error.
+
+import { readFileSync, existsSync } from 'node:fs';
+import { dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
+const PKG_NAME = '@phlix/tokens';
+
+// JS consumers that COULD declare a direct pin (package.json manifest).
+// phlix-console-client and the PHP hosts carry no npm manifest for this
+// package; phlix-syncplay is its own registry package — all are out of
+// this roster by type, disclosed in README.
+const CONSUMERS = ['phlix-ui', 'phlix-tizen-client', 'phlix-windows-client', 'phlix-mobile-client'];
+
+// Consumers whose src IMPORTS the package directly: their pin must exist.
+// (Verified 2026-11-27: only phlix-ui imports @phlix/tokens from src;
+// tizen/windows/mobile consume it transitively inside @phlix/ui's bundle.)
+const REQUIRED_PIN = ['phlix-ui'];
+
+// Measured 2026-11-27 against the real trees: the honest lag roster.
+// Transcribed EXACT (repo/accepted/expires) by test/pin-skew.test.mjs —
+// the script's own export is never imported as input to itself.
+export const EXPECTED_DIRECT = [
+  {
+    repo: 'phlix-ui',
+    accepted: 'v0.2.1',
+    expires: '2027-03-31',
+    reason: 'lagging — bump at next tokens tag (owner ritual)',
+  },
+];
+
+const TODAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TAG_PIN_RE = /^github:detain\/phlix-tokens#(v\d+\.\d+\.\d+)$/;
+
+function gitProbe(anchorRef) {
+  let tags;
+  try {
+    const r = spawnSync('git', ['-C', REPO, 'tag', '--list', 'v*', '--sort=-v:refname'], {
+      encoding: 'utf8',
+    });
+    if (r.error || r.status !== 0) return { ok: false, error: (r.error && r.error.code) || `git tag exit ${r.status}` };
+    tags = r.stdout.split('\n').map((s) => s.trim()).filter(Boolean);
+  } catch (e) {
+    return { ok: false, error: e.code || String(e.message).slice(0, 40) };
+  }
+  if (tags.length === 0) return { ok: false, error: 'zero v* tags in checkout' };
+  const latest = tags[0];
+  let since = 'unknown';
+  try {
+    const r = spawnSync('git', ['-C', REPO, 'rev-list', '--count', `${latest}..HEAD`], { encoding: 'utf8' });
+    if (!r.error && r.status === 0) since = r.stdout.trim();
+  } catch {
+    /* disclosed as unknown below */
+  }
+  return { ok: true, latest, since, matchesAnchor: latest === anchorRef };
+}
+
+/** Map a raw dependency value to {kind, ref}; kind: tag|unknown|none. */
+export function classifyPin(raw) {
+  if (typeof raw !== 'string') return { kind: 'none', ref: null };
+  const m = TAG_PIN_RE.exec(raw);
+  if (m) return { kind: 'tag', ref: m[1] };
+  return { kind: 'unknown', ref: raw };
+}
+
+function parseArgv(argv) {
+  const opts = { root: join(REPO, '..'), pkg: join(REPO, 'package.json'), today: null, git: true };
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--root') opts.root = resolve(argv[(i += 1)] ?? '');
+    else if (argv[i] === '--pkg') opts.pkg = resolve(argv[(i += 1)] ?? '');
+    else if (argv[i] === '--today') opts.today = argv[(i += 1)] ?? '';
+    else if (argv[i] === '--no-git') opts.git = false;
+    else {
+      process.stderr.write(`usage error: unknown argument ${argv[i]}\n`);
+      process.exit(2);
+    }
+  }
+  return opts;
+}
+
+export function main(argv = process.argv.slice(2)) {
+  const opts = parseArgv(argv);
+  if (!existsSync(opts.root)) {
+    process.stderr.write(`usage error: --root does not exist: ${opts.root}\n`);
+    return 2;
+  }
+  if (opts.today !== null && !TODAY_RE.test(opts.today)) {
+    process.stderr.write(`usage error: --today must be YYYY-MM-DD, got: ${opts.today}\n`);
+    return 2;
+  }
+  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+
+  let pkgJson;
+  try {
+    pkgJson = JSON.parse(readFileSync(opts.pkg, 'utf8'));
+  } catch (error) {
+    process.stderr.write(`usage error: cannot read package file ${opts.pkg}: ${error.message}\n`);
+    return 2;
+  }
+  const version = typeof pkgJson.version === 'string' ? pkgJson.version : '';
+  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+    process.stderr.write(`usage error: package file ${opts.pkg} has no sane version: ${JSON.stringify(pkgJson.version)}\n`);
+    return 2;
+  }
+  const anchorRef = 'v' + version;
+
+  const lines = [];
+  lines.push('pin-skew gate — every direct @phlix/tokens pin must equal the release anchor unless dated-tolerated');
+  lines.push(`root=${opts.root.split(sep).slice(-2).join(sep)} today=${today}`);
+  lines.push(`ANCHOR pkg-version=${version} expected-ref=${anchorRef}`);
+
+  let anchorDivergence = false;
+  if (opts.git) {
+    const probe = gitProbe(anchorRef);
+    if (!probe.ok) {
+      lines.push(`GIT-UNKNOWN error=${probe.error} — tag cross-check NOT verified, manifest anchor used (disclosed skip)`);
+    } else {
+      anchorDivergence = !probe.matchesAnchor;
+      lines.push(
+        `GIT latest-tag=${probe.latest} anchor=${anchorRef} divergence=${anchorDivergence ? 'yes' : 'no'} ` +
+        `master-commits-since-anchor=${probe.since} (informational: untagged master is normal between owner rituals)`,
+      );
+    }
+  } else {
+    lines.push('GIT skipped=1 (--no-git) — tag cross-check NOT performed');
+  }
+
+  const tolerances = new Map(EXPECTED_DIRECT.map((t) => [t.repo, t]));
+  let exact = 0;
+  let tolerated = 0;
+  let skew = 0;
+  let missingRequired = 0;
+  let skipped = 0;
+  let noPin = 0;
+  const unsatisfiedTolerances = new Set(EXPECTED_DIRECT.map((t) => t.repo));
+
+  for (const repo of CONSUMERS) {
+    const repoDir = join(opts.root, repo);
+    if (!existsSync(repoDir)) {
+      skipped += 1;
+      lines.push(`SKIP-SAFE ${repo}: repo absent at ${opts.root} — NOT verified, disclosed skip`);
+      if (REQUIRED_PIN.includes(repo)) {
+        // The sole direct importer missing from the scanned root means the gate
+        // verified nothing about the pin it exists to guard — fail loud, never vacuous.
+        missingRequired += 1;
+        skew += 1;
+      }
+      continue;
+    }
+    const manifestPath = join(repoDir, 'package.json');
+    if (!existsSync(manifestPath)) {
+      skew += 1;
+      lines.push(`FAIL-REASON ${repo}: package.json absent in a present JS consumer — broken tree, not variance`);
+      continue;
+    }
+    let manifest;
+    try {
+      manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    } catch (error) {
+      skew += 1;
+      lines.push(`FAIL-REASON ${repo}: malformed package.json (${error.message})`);
+      continue;
+    }
+    const raw = { ...(manifest.dependencies ?? {}), ...(manifest.devDependencies ?? {}) }[PKG_NAME];
+    const pin = classifyPin(raw);
+    if (pin.kind === 'none') {
+      if (REQUIRED_PIN.includes(repo)) {
+        missingRequired += 1;
+        skew += 1;
+        lines.push(`RESULT repo=${repo} pin=none status=PIN-MISSING — src imports @phlix/tokens directly; a deleted pin while still importing is vacuous-gate bait`);
+      } else {
+        noPin += 1;
+        lines.push(`RESULT repo=${repo} pin=none status=NO-DIRECT-PIN — transitive via @phlix/ui bundle, nothing to pin here`);
+      }
+      continue;
+    }
+    if (pin.kind === 'unknown') {
+      skew += 1;
+      lines.push(`RESULT repo=${repo} pin=${raw} status=UNKNOWN-FORM — tag-form github:detain/phlix-tokens#vX.Y.Z is the estate law; ranges and branches hide split derivations`);
+      continue;
+    }
+    if (pin.ref === anchorRef) {
+      exact += 1;
+      unsatisfiedTolerances.delete(repo);
+      lines.push(`RESULT repo=${repo} pin=${pin.ref} status=EXACT`);
+      continue;
+    }
+    const tol = tolerances.get(repo);
+    if (tol && pin.ref === tol.accepted) {
+      unsatisfiedTolerances.delete(repo);
+      if (today <= tol.expires) {
+        tolerated += 1;
+        lines.push(`RESULT repo=${repo} pin=${pin.ref} status=TOLERATED expires=${tol.expires} reason=${tol.reason}`);
+      } else {
+        skew += 1;
+        lines.push(`RESULT repo=${repo} pin=${pin.ref} status=TOLERANCE-EXPIRED expires=${tol.expires} today=${today} — bump to ${anchorRef} or re-date the tolerance DELIBERATELY; silent drift is what this gate exists to kill`);
+      }
+      continue;
+    }
+    skew += 1;
+    lines.push(
+      `RESULT repo=${repo} pin=${pin.ref} status=PIN-SKEW expected=${anchorRef}` +
+      (tol ? ` tolerated-value=${tol.accepted}` : '') +
+      ' — measured divergence; fix the pin or add a dated tolerance in the SAME change, never an undated excuse',
+    );
+  }
+
+  lines.push(`TOLERANCES size=${EXPECTED_DIRECT.length} hits=${EXPECTED_DIRECT.length - unsatisfiedTolerances.size} unsatisfied=${unsatisfiedTolerances.size}`);
+  for (const t of EXPECTED_DIRECT) {
+    const state = unsatisfiedTolerances.has(t.repo) ? 'UNCONSUMED (nothing is pinned to this value anymore — remove the entry deliberately)' : 'ACTIVE';
+    lines.push(`TOLERANCE repo=${t.repo} accepted=${t.accepted} expires=${t.expires} state=${state}`);
+  }
+  if (anchorDivergence) skew += 1;
+  lines.push(`SUMMARY exact=${exact} tolerated=${tolerated} no-pin=${noPin} skew=${skew} missing-required=${missingRequired} skipped-repos=${skipped}`);
+  const verdict = skew === 0 ? 'PASS' : 'FAIL';
+  lines.push(`VERDICT ${verdict}`);
+  process.stdout.write(lines.join('\n') + '\n');
+  return skew === 0 ? 0 : 1;
+}
+
+// Runs on load, CLI-style — the scripts/ family convention (see
+// test/generate-tokens.test.mjs 'scripts/ carry no symlink-unsafe main-guard'):
+// no is-main comparison here because any argv-vs-import.meta.url check
+// misfires through symlinks. Only node may invoke this file; nothing imports
+// it (test/pin-skew.test.mjs spawns it and pins its literal output).
+process.exitCode = main();
