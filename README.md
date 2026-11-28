@@ -405,18 +405,25 @@ what a token change cascades into live in "Releasing tokens — the cascade"
 below; this section is the cadence and custody policy around it.
 
 **Who cuts tags, and when.** Release cuts are an **owner ritual**, not a
-lane step. Every published tag is an annotated tag object tagged under the
-house identity, peeling to a `chore(release)` commit that names its own
-authorization: the v0.2.3 peel (`cfae43fd`, dated 2026-11-06) records
-"TAGGATE LW-086 (owner pre-authorized, ruling 20)", and cites the v0.2.2
-peel (`1a1ee0a`) as the cut-recipe precedent. Cadence: a lane never demands
-a tag. Fix waves accumulate commits on `master` (and CHANGELOG entries
-under `[Unreleased]`, below); the owner authorizes a cut when a batch is
-complete — typically when consumers need a publishable anchor — and
-orchestrates the tag push. The version digit follows the measured facts,
-same as the release-note wording law below: a cut whose value-carrying
-bytes are held ("colors.css byte-held in range (server parity sha
-unaffected)", the v0.2.3 tag message) is a patch/train continuation, while
+lane step. The current ritual produces an annotated tag object tagged
+under the house identity, peeling to a `chore(release)` commit that names
+its own authorization — v0.2.3 is the record of that shape: its peel
+(`cfae43fd`, dated 2026-11-06) records "TAGGATE LW-086 (owner
+pre-authorized, ruling 20)", and cites the v0.2.2 peel (`1a1ee0a`) as the
+cut-recipe precedent. History predates the ritual: the first tag, v0.1.0,
+is a lightweight ref (no tag object at all); the v0.1.1 through v0.2.2
+tags are annotated but peel to `fix:`/`release:`-shaped commits, and
+v0.2.3 is the only published peel that is literally `chore(release)` and
+names its authorization. A legacy tag is not evidence of the current
+ritual — `git describe` and the gate both anchor on the newest. Cadence: a
+lane never demands a tag. Fix waves accumulate commits on `master` (and
+CHANGELOG entries under `[Unreleased]`, below); the owner authorizes a cut
+when a batch is complete — typically when consumers need a publishable
+anchor — and orchestrates the tag push. The version digit follows the
+measured facts, same as the release-note wording law below: a cut whose
+value-carrying bytes are held ("colors.css byte-held in range (server
+parity sha unaffected)", the v0.2.3 tag message) is a patch/train
+continuation, while
 anything touching the frozen CSS surface is a breaking cascade by the laws
 quoted there — that decision travels to the ritual with the changes and is
 never smuggled in on a docs wave.
@@ -449,12 +456,14 @@ re-pin (composer package pin + `ColorsCssParityTest`
 sha/transcription/allowlist rotation, in its own lane) → **phlix-hub**
 vendored-palette fixture regenerated in the same move
 (`Fixtures/dump-phlix-tokens-palette.php`; hub's own drift gate convicts a
-stale fixture — runbook step 7) → **phlix-ui** tag-pin bump → the
-tizen/windows clients pick the new bytes up transitively by re-pinning the
-ui tag rather than this package (they carry no direct `@phlix/tokens`
-dependency, and `scripts/check-pin-skew.mjs` enforces direct-pin equality
-across the JS roster it walks). This is the cascade shape the
-S-tokens-16/S-tokens-20-era rows established: package anchor first,
+stale fixture — runbook step 7) → **phlix-ui** tag-pin bump → the other JS
+clients in the gate's roster (`phlix-tizen-client`, `phlix-windows-client`,
+`phlix-mobile-client`) carry no direct `@phlix/tokens` pin to bump: tizen
+and windows pick the new bytes up transitively inside the ui bundle by
+re-pinning the ui tag rather than this package, and mobile has not
+migrated yet (adoption map, above). `scripts/check-pin-skew.mjs` walks all
+four, enforcing direct-pin equality on the members that pin. This is the
+S-tokens-16/S-tokens-20-era cascade shape: package anchor first,
 byte-pinned PHP hosts next, the npm consumer last, other clients behind ui.
 
 **Debt state and resolution (dated reading, 2026-11-27).** The latest
@@ -462,10 +471,11 @@ published tag is `v0.2.3` — `git describe --tags --abbrev=0` answers it,
 peel `cfae43fd` — and this repo's manifest matches at `0.2.3`, so the
 gate's two anchor oracles agree. `master` runs untagged ahead of the cut:
 41 commits by `git rev-list --count $(git describe --tags --abbrev=0)..HEAD`
-measured while this section was written — every landing ticks the number
-up, and the planning-era snapshot that cited a 14-commit gap is a stale
-reading, not a target. The state is tolerated, not drift: `phlix-ui` sits
-on `#v0.2.1` only under the pin-skew gate's dated tolerance
+measured through `222436c4`, the tip this section landed on (42 counting
+that landing; every further commit ticks the number up), and the
+planning-era snapshot that cited a 14-commit gap is a stale reading, not
+a target. The state is tolerated, not drift: `phlix-ui` sits on `#v0.2.1`
+only under the pin-skew gate's dated tolerance
 (`accepted=v0.2.1 expires=2027-03-31`), `phlix-server` vendors the `v0.2.3`
 archive tarball, and the `[Unreleased]` bank is the standing ledger of what
 a cut would carry. Resolution: the next owner-authorized cut under this
