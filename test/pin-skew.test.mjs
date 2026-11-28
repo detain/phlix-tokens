@@ -13,7 +13,8 @@
 // measured from disk 2026-11-27 — the script's own export is never imported
 // as input to itself (anti-tautology: editing one side's roster convicts the
 // other). The volatile `days`-style census is deliberately NOT pinned. This
-// layer also guards the --root/--pkg defaults themselves (r1 cure): the scan
+// layer also guards the --root/--pkg defaults themselves (fixer-lane
+// hardening, independently re-proven by the r2 review): the scan
 // root and anchor manifest must stay a REPO-derived coherent pair, a
 // sibling manifest substituted for the anchor must convict through the tag
 // oracle, and the GIT probe's semver-only tag selection is pinned by its
@@ -100,7 +101,8 @@ function scratchPkg(root, version) {
 }
 
 // A consumer manifest declaring the package in BOTH dependency sections —
-// the masking shape npm resolves by installing `dependencies` (r1 MINOR-2).
+// the masking shape npm resolves by installing `dependencies`
+// (fixer-lane hardening; r2 scratch probe (d) re-proved the conviction).
 function scratchDualConsumer(root, repo, dep, dev) {
   const dir = join(root, repo);
   mkdirSync(dir, { recursive: true });
@@ -168,8 +170,9 @@ describe('pin-skew gate — real sibling trees', () => {
     // extend the date to make green.
   });
 
-  // r1 cure (the misconfiguration the review itself hit, then asked to be
-  // impossible here): the scan root and the anchor manifest must stay a
+  // Fixer-lane cure (the misconfiguration class this lane observed while
+  // building the gate, then made impossible here): the scan root and the
+  // anchor manifest must stay a
   // coherent pair derived from the SCRIPT repo, never from a caller-side
   // assumption. Facts that make the misconfig loud (measured 2026-11-27):
   //   - the real phlix-ui/package.json carries sibling @phlix pins on
@@ -199,7 +202,7 @@ describe('pin-skew gate — real sibling trees', () => {
     expect(out).toContain('VERDICT PASS');
   });
 
-  it.skipIf(!SIBLINGS_PRESENT)("a sibling manifest passed as --pkg (r1's misconfig) convicts via the tag oracle", () => {
+  it.skipIf(!SIBLINGS_PRESENT)("a sibling manifest passed as --pkg (r2-observed misconfig class) convicts via the tag oracle", () => {
     const { code, out } = runGate(['--pkg', join(ESTATE, 'phlix-syncplay', 'package.json')]);
     expect(code).toBe(1);
     expect(out).toContain('divergence=yes');
@@ -262,7 +265,8 @@ describe('pin-skew gate — scratch mechanics (mutation teeth)', () => {
   });
 
   it('divergent dependencies+devDependencies entries convict PIN-DUAL — no silent masking', () => {
-    // r1 MINOR-2: the merge used to read devDependencies last, so a
+    // Fixer-lane hardening (independently re-proven by the r2 lane, scratch
+    // probe (d)): the merge used to read devDependencies last, so a
     // tolerating dev twin hid a skewing (npm-installed) dependencies entry
     // behind a false-green. The effective pin must never be masked.
     const root = join(scratch, `run-${Math.random().toString(36).slice(2)}`);

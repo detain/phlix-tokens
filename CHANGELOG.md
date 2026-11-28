@@ -437,6 +437,37 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Comment/doc-only, no behavior or artifact change.
 
 ### Fixed
+- (TOK-S16-erratum, truthful review provenance for the S-tokens-16 fix
+  chain — CHANGELOG.md + test/pin-skew.test.mjs) The r2 review
+  (0 critical/0 major/1 minor/2 info) found that the TOK-S16-fix1 and
+  TOK-S16-fix2 entries below asserted review tallies — "round-1 review
+  (0 critical/0 major/2 minor/2 info)" and a "round-1 follow-on review
+  (0 critical/0 major/3 minor/4 info)" — with no verdict file behind them.
+  The disk r1 verdict (reviews/exec/S-tokens-16-r1.md) records exactly
+  0 critical/0 major/1 minor/0 info (sole Minor: the anchor docblock
+  quoting phantom ANCHOR-DIVERGENCE literals, cured at d0a4041), and no
+  r1-era follow-on review was ever filed. Substance unaffected: the
+  PIN-DUAL conviction, ACTIVE-EXPIRED display, semver-only tag probe with
+  skipped-non-semver disclosure, by-type roster truth, defaults-coherence
+  guards and the UNCONSUMED rewording are FIXER-LANE-ORIGINATED hardening
+  — each was measured in-lane and independently re-proven at d0a4041 by
+  the r2 lane (scratch probe (c2): stray v2 tag skipped-and-disclosed
+  PASS; scratch probe (d): divergent-dual PIN-DUAL rc=1 conviction;
+  sibling-present real arms 19/19; a fabricated v2 tag reddens exactly the
+  precondition arm). The numeric measurements those entries cite —
+  master-commits-since-anchor=36, battery 260/263, pin-skew 16/19 — were
+  honest disk reads; only the review provenance was misattributed. Per the
+  verbatim-history rule the fix1/fix2/fix3 entries stand untouched and
+  this forward-only entry corrects the record. The same false-provenance
+  citations lived in product comments: test/pin-skew.test.mjs carried
+  five "(r1 cure)"/"(r1 MINOR-2)"/"(r1's misconfig)" attributions —
+  corrected at ALL five sites (file header, scratch dual-consumer note,
+  defaults-coherence block, arm title now "(r2-observed misconfig class)",
+  PIN-DUAL masking note), not just the sites the review echoed, because a
+  test file is product, not history. Measured at this cure:
+  npx vitest run --no-file-parallelism test/pin-skew.test.mjs green
+  afterward: 1 test file / 19 tests passed, rc=0 (2026-11-28, atop
+  d0a4041 + this docs-only edit).
 - (TOK-S16-fix3, pin-skew gate docblock truth — scripts/check-pin-skew.mjs)
   The r1 review's sole Minor: the anchor docblock presented
   `ANCHOR-DIVERGENCE` as the emitted line for an oracle disagreement, but
