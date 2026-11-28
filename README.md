@@ -182,6 +182,56 @@ its branch (pinned against colors.css's own `color-scheme:` declarations), and
 role per the target scheme's law (dark: the hue itself; light: the AA-darkened
 step) instead of leaving it on the theme ramp.
 
+## Public API
+
+Two distinct surfaces live here; only the first is consumer-visible. The
+package `exports` map publishes `.`, `./style.css`, `./css/*`, `./tokens.json`
+and `./package.json` — nothing under `scripts/` is reachable from outside this
+repo.
+
+**Package entry `@phlix/tokens`** (`src/index.ts` → `dist/index.d.ts`) — 22
+runtime values + 7 types, declared across three modules:
+
+| module (`src/`) | runtime exports | type exports |
+| --- | --- | --- |
+| `themes.ts` | `THEMES`, `DENSITIES`, `THEME_SCHEMES`, `DEFAULT_THEME`, `DEFAULT_DENSITY`, `DATA_THEME`, `DATA_DENSITY`, `DATA_REDUCED_MOTION`, `applyTokenAttributes` | `ThemeName`, `Density`, `TokenAttributeOptions`, `TokenTarget` |
+| `accent.ts` | `parseHex`, `toHex`, `lighten`, `darken`, `rgba`, `luminance`, `ACCENT_KEYS`, `ACCENT_INK_DARK`, `ACCENT_INK_LIGHT`, `LIGHT_TEXT_REFERENCE`, `deriveAccentVars` | `RGB`, `AccentScheme` |
+| `tokens.generated.ts` (generated) | `tokens`, `resolveTheme` | `Tokens` |
+
+The `tokens` object carries the structural families (`base`, `spacing`,
+`radius`, `shadow`, `motion`, `density`, `typography` — the canonical list is
+`STRUCTURAL_TOKEN_KEYS` in `scripts/lib/tokens.mjs`) plus one flat resolved map
+per theme name; `resolveTheme(name)` returns the `base ∪ theme` fold
+(comfortable density geometry — see "Usage — non-CSS consumers").
+
+`themes.ts` is load-bearing in a way the old prose never surfaced: its header
+declares the `DATA_*` constants **"the single source of truth for how a web
+client reflects a theme onto an element"** (`<html>` in practice), and the
+token CSS is scoped to those exact selectors — the constants and `src/css/*.css`
+"must stay in lockstep." That promise was once only prose; today
+`test/selector-twins.test.ts` pins it in both directions (every
+`[data-*='…']` selector in the shipped CSS vs the TS unions), so a rename on
+either side reddens the suite instead of silently orphaning a picker.
+`DENSITY_NAMES` (the const tuple `DENSITIES` widens) is deliberately a
+module-level export and not re-exported through the package entry: it is the
+generator's mirror anchor, pinned by `test/lib-tokens.test.mjs`.
+
+**Repo-internal generator library** `scripts/lib/tokens.mjs` — 18 named
+exports, side-effect-free by construction (every input arrives as a string;
+this is the split that retired the symlink-untrustable `import.meta.url` main()
+guard). The CLI `scripts/generate-tokens.mjs`, the test suite, and
+`test/selector-twins.test.ts` are its consumers:
+
+| exports | role |
+| --- | --- |
+| `attributeSelectorPattern`, `attributeSelectorScan`, `THEME_SELECTOR_RE` | the canonical quote-tolerant `[attr='v']`/`[attr="v"]` selector dialect — generator and test views share one source (phlix-tokens-024) |
+| `deriveThemeNames`, `DENSITY_NAMES` | theme names DERIVED from the stylesheets (a CSS-only theme can never leave the generator stale); density mirror of the `themes.ts` tuple |
+| `STRUCTURAL_TOKEN_KEYS`, `NON_TOKEN_CSS`, `FILE_FAMILY` | artifact partitioning: structural families, the `index.css` carve-out, and the categorize-by-source-file law behind the B1 fix |
+| `stripComments`, `parseRules`, `classify` | CSS scanning; `parseRules` throws on `@`-rule blocks the flat scan cannot model, `classify` fails loud on near-miss `[data-theme…]` selectors that classify to nothing (phlix-tokens-021) |
+| `assertVarFallbackDepth`, `resolveValue`, `resolveMap` | `var()` resolution; over-nested fallbacks throw rather than mis-resolve |
+| `buildTokens`, `assertNonVacuous` | assemble the full token model; a vacuous run is a loud non-zero exit, never a quiet success |
+| `renderJson`, `renderTs` | the two committed-artifact renderers |
+
 ## Naming
 
 The grammar is `--<family>[-<role>[-<variant>]]`. The role is optional: the
@@ -502,6 +552,90 @@ whose manifest pins the sibling `@phlix/contracts`, not this package.
   `--no-git`. Output is deterministic — RESULT lines print in the CONSUMERS
   roster order declared in the script; `test/pin-skew.test.mjs`
   pins the real-tree literals and mutates scratch fixtures for teeth.
+
+## Adding a theme — contributor runbook
+
+A fourth theme is a vocabulary event, not just a CSS edit: three repos
+hand-mirror the id list and two of the token maps, and the wire validates
+against them (`phlix-server` accepts `theme` = built-in id ∪ plugin slug).
+Checklist, in order, for adding e.g. `dawn`:
+
+1. **Quoted twin blocks in the CSS.** Add a `[data-theme='dawn']` block to
+   `src/css/colors.css` declaring the same token names **in the same
+   declaration order** as the other theme blocks — the server's
+   `ColorsCssParityTest` diffs name-for-name, value-for-value, by name set and
+   order, so a reorder is breaking even at identical values (see "Releasing
+   tokens"). Add the matching block to `src/css/shadow.css` (the `--shadow-*` /
+   `--glow-*` ladder is per-theme). `density.css` is the density analogue
+   (`[data-density='…']` twins) — relevant only when adding a density, not a
+   theme. The parser's selector dialect accepts either quote style but ties the
+   closing quote to the opening one; single quotes are the shipped convention.
+   Nocturne keeps the `:root` fold (`:root, [data-theme='nocturne']`): making a
+   new theme the unattributed default is a separate intentional-assertion
+   ceremony on both parse sides, never part of an add.
+2. **`src/themes.ts` — three hand-edits.** Add the id to the `ThemeName`
+   union, to `THEMES` (canonical order — the parity/contrast matrices and the
+   UI pickers iterate this roster), and to `THEME_SCHEMES`; the last is a
+   `Record<ThemeName, AccentScheme>`, so omitting it is a compile error, not a
+   runtime surprise. The scheme value must match the new block's own
+   `color-scheme:` declaration — `test/tokens.test.ts` pins that equality
+   against the parsed colors.css.
+3. **Regenerate both committed artifacts.** `npm run generate && npm run
+   generate:reference` — `src/tokens.generated.{ts,json}` and
+   `docs/token-reference.md` are byte-pinned against in-memory rebuilds, so
+   skipping this reddens CI with a drift failure instead of a value failure.
+4. **The matrices adopt automatically — make the values pass them.** Step
+   PARITY (`tokens.dawn` must declare the same key set as nocturne;
+   `THEME_ONLY_ALLOW` stays empty — a deliberate per-theme-only key is a
+   frozen-surface event) and Step CONTRAST (`for (const t of THEMES)` at the AA
+   4.5:1 text threshold) loop `THEMES`, so the new theme inherits every gate
+   day one; theme-specific special arms (daylight's elevated `--text-subtle`,
+   its focus-ring composite floor) apply only to the theme written for them,
+   and `--text-faint`'s inverted decorative-only assertions extend to the new
+   block via the shared helper. `npm run test:run` plus `npm run lint` and
+   `npm run typecheck` are the local green bar.
+5. **The twin gates need no edits — they convict desync.**
+   `test/selector-twins.test.ts` (CSS selectors ↔ TS unions, both directions)
+   and `test/themes-vocabulary.test.mjs` (this package's `THEMES` ↔ server
+   `BuiltInThemes::IDS` ↔ console preset ids, set equality — ids in lockstep,
+   values deliberately not diffed) fail loudly if step 1/2 landed on one side
+   only. The vocabulary pin is sibling-absent-safe: hosted CI clones this repo
+   alone and reports the foreign legs as explicit skips — run it on an estate
+   dev checkout (siblings present) before cascading.
+6. **Run the consumer-reference gate.** `node scripts/check-consumer-refs.mjs`
+   — a pure theme-add introduces no new custom-property names, so it must stay
+   green against the unchanged 142-name roster; if it prints `NEW-VIOLATION`,
+   you added a token, which is the frozen-surface class below, not this
+   runbook.
+7. **Cross-repo cascade, in custody order** (extends "Releasing tokens — the
+   cascade"; the JS-consumer pin-skew rule applies to every leg's tag/pin
+   rotation):
+   - land here → push → tag;
+   - **phlix-server**: re-vendor the new tag's tarball and rotate
+     `ColorsCssParityTest` (`TOKENS_COMMIT` note + `COLORS_CSS_SHA256`); add
+     the id + 53-token transcription to `src/Theming/BuiltInThemes.php`, the
+     id to `ThemeTokenValidator::RESERVED_IDS` (reserves it against plugin
+     hijacking) and to the `ThemeTokenAllowlist` surface, and `BuiltInThemesTest`
+     re-diffs the values against the delivered file;
+   - **phlix-hub**: rotate its hand-maintained third copy in
+     `src/Http/Controllers/ThemesController.php` — no cross-repo pin guards it
+     against drift (disclosed, not fixed here; the vocabulary test covers
+     server + console only);
+   - **phlix-ui**: bump the tag-pin and add the picker/label entries —
+     `usePreferencesStore` widens `ThemeName` to `string` for plugin slugs, so
+     TS won't force the edit; the theme surfaces are `ThemeToggle.vue`,
+     `AppearanceSettings.vue`, `CommandPalette.vue` and the dev gallery;
+   - **phlix-console-client**: add the terminal preset to `src/Ui/Theme.php`
+     (ids must join; the ANSI hexes are hand-tuned for terminal surfaces and
+     must never be diffed against this package); the vocabulary pin reddens
+     here until both sides agree.
+
+**Adjacent but NOT this runbook:** adding a **density** follows the same shape
+across `density.css` + the `Density`/`DENSITY_NAMES` tuple (remember the lib
+mirror pin and the two render-path notes in `scripts/lib/tokens.mjs`). Adding
+a **token name** — for any theme — is the frozen-surface class: server
+allowlist + transcription, the 142-name census rows above, and a coordinated
+consumer bump; it never rides a theme-add.
 
 ## Scripts
 
