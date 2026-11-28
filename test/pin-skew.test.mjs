@@ -12,7 +12,12 @@
 // the EXPECTED_DIRECT tolerance roster are transcribed HERE as literals,
 // measured from disk 2026-11-27 — the script's own export is never imported
 // as input to itself (anti-tautology: editing one side's roster convicts the
-// other). The volatile `days`-style census is deliberately NOT pinned.
+// other). The volatile `days`-style census is deliberately NOT pinned. This
+// layer also guards the --root/--pkg defaults themselves (r1 cure): the scan
+// root and anchor manifest must stay a REPO-derived coherent pair, a
+// sibling manifest substituted for the anchor must convict through the tag
+// oracle, and the GIT probe's semver-only tag selection is pinned by its
+// precondition (all current `v*` tags are semver, nothing is skipped).
 //
 // (2) MECHANICS TEETH — scratch trees only (never the real repos, which are
 // read-only to this lane): an exact pin passes, the dated tolerance honors
@@ -29,7 +34,7 @@
 
 import { describe, it, expect, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -161,6 +166,58 @@ describe('pin-skew gate — real sibling trees', () => {
     // test ever runs after the tolerance lapses UNCONSUMED or EXPIRED, the
     // ritual already happened — re-derive the roster from disk, do not
     // extend the date to make green.
+  });
+
+  // r1 cure (the misconfiguration the review itself hit, then asked to be
+  // impossible here): the scan root and the anchor manifest must stay a
+  // coherent pair derived from the SCRIPT repo, never from a caller-side
+  // assumption. Facts that make the misconfig loud (measured 2026-11-27):
+  //   - the real phlix-ui/package.json carries sibling @phlix pins on
+  //     separate published trains — dependencies '@phlix/contracts':
+  //     'github:detain/phlix-contracts#v0.5.8' and '@phlix/syncplay':
+  //     'github:detain/phlix-syncplay#v0.1.8', with '@phlix/tokens' in
+  //     devDependencies — so a scan that lands on a sibling package.json
+  //     instead of phlix-ui reads a pin for a DIFFERENT package (no entry
+  //     at all for @phlix/tokens => required importer PIN-MISSING/SKIP-SAFE,
+  //     never a silent pass);
+  //   - phlix-syncplay's own manifest is version 0.1.9, so using it as the
+  //     anchor yields ANCHOR v0.1.9 vs git-probe v0.2.3 => ANCHOR-DIVERGENCE
+  //     exit 1. Either way the mistake convicts; these arms pin that.
+  it.skipIf(!SIBLINGS_PRESENT)('defaults are coherent: root = parent of the SCRIPT repo, pkg = ITS package.json', () => {
+    // Source-shape pin: if either default drifts off REPO (e.g. back to a
+    // caller-cwd assumption or into a subdirectory), the old join(REPO,'..')
+    // regex fails and the behavioral run below stops finding the real
+    // phlix-ui. Both halves must agree for the no-flag invocation to mean
+    // what it says: "scan the estate this script lives in, anchor on the
+    // manifest of the package this gate guards".
+    const src = readFileSync(GATE, 'utf8');
+    expect(src).toMatch(/root:\s*join\(REPO, '\.\.'\)/);
+    expect(src).toMatch(/pkg:\s*join\(REPO, 'package\.json'\)/);
+    const { code, out } = runGate([]);
+    expect(code).toBe(0);
+    expect(resultLine(out, 'phlix-ui')).toMatchObject({ pin: 'v0.2.1', status: 'TOLERATED' });
+    expect(out).toContain('VERDICT PASS');
+  });
+
+  it.skipIf(!SIBLINGS_PRESENT)("a sibling manifest passed as --pkg (r1's misconfig) convicts via the tag oracle", () => {
+    const { code, out } = runGate(['--pkg', join(ESTATE, 'phlix-syncplay', 'package.json')]);
+    expect(code).toBe(1);
+    expect(out).toContain('divergence=yes');
+    expect(out).toContain('VERDICT FAIL');
+  });
+
+  it.skipIf(!SIBLINGS_PRESENT)('every v* tag in this checkout is semver — the GIT skip-disclosure precondition', () => {
+    // The probe SKIPS non-semver `v*` matches and discloses them
+    // (`skipped-non-semver=`). Today there are none, so no run may print the
+    // field; the day a `v0.3.0-beta.1`-style tag exists, this arm convicts
+    // and its author must consciously visit the disclosure path instead of
+    // the probe silently guessing around the garbage.
+    const probe = spawnSync('git', ['-C', REPO, 'tag', '--list', 'v*'], { encoding: 'utf8' });
+    if (probe.error || probe.status !== 0) return; // git-unknown disclosed elsewhere
+    const tags = probe.stdout.split('\n').map((s) => s.trim()).filter(Boolean);
+    expect(tags.every((t) => /^v\d+\.\d+\.\d+$/.test(t)), tags.join(',')).toBe(true);
+    const { out } = runGate([]);
+    expect(out).not.toContain('skipped-non-semver=');
   });
 });
 

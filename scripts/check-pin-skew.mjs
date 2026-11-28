@@ -16,10 +16,16 @@
 //   - the package manifest version (`--pkg`, default: this repo's
 //     package.json) — the file the release ritual bumps in the same commit
 //     it tags, so it is hermetic and host-independent;
-//   - the highest `v*` git tag in this checkout (`git tag --list v*
-//     --sort=-v:refname`) — the publish-side truth. When git is unavailable
-//     (bare extraction, no .git) the line prints `GIT-UNKNOWN ... NOT
-//     verified` — disclosed, never a silent cross-check pass.
+//   - the highest SEMVER `v*` git tag in this checkout (`git tag --list v*
+//     --sort=-v:refname`, then filtered to `vX.Y.Z`) — the publish-side
+//     truth. The glob takes any `v` prefix, so `v0.3.0-beta.1`, `v2` or a
+//     stray `vault-test` must never become a broken latest-tag=/
+//     divergence=yes status: non-semver matches are SKIPPED and disclosed
+//     on the GIT line (`skipped-non-semver=`); a checkout whose only `v*`
+//     tags are non-semver fails the probe as unknown, never guesses. When
+//     git is unavailable (bare extraction, no .git) the line prints
+//     `GIT-UNKNOWN ... NOT verified` — disclosed, never a silent cross-check
+//     pass.
 //   When both oracles speak and disagree, the release ritual itself is out
 //   of sync: `ANCHOR-DIVERGENCE` and exit 1. A master ahead of the newest
 //   tag is NORMAL between rituals: `master-commits-since-anchor=N` is
@@ -78,9 +84,16 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PKG_NAME = '@phlix/tokens';
 
 // JS consumers that COULD declare a direct pin (package.json manifest).
-// phlix-console-client and the PHP hosts carry no npm manifest for this
-// package; phlix-syncplay is its own registry package — all are out of
-// this roster by type, disclosed in README.
+// Out of this roster BY TYPE, not by oversight (r1 cure):
+//   - phlix-console-client — a PHP TUI with no package.json at all; it
+//     mirrors the palette through its own src/Ui/Theme.php, not npm;
+//   - phlix-server / phlix-hub — PHP hosts whose only npm manifest is the
+//     vendored web-ui SPA, which declares no pin for this package; their
+//     non-npm anchor (ColorsCssParityTest) is stated above and verified in
+//     the server's own lane;
+//   - phlix-syncplay — a JS package on its own published train (v0.1.x)
+//     whose manifest pins the sibling @phlix/contracts, not this package.
+// Disclosed in README "Pin-skew gate".
 const CONSUMERS = ['phlix-ui', 'phlix-tizen-client', 'phlix-windows-client', 'phlix-mobile-client'];
 
 // Consumers whose src IMPORTS the package directly: their pin must exist.
@@ -115,7 +128,21 @@ function gitProbe(anchorRef) {
     return { ok: false, error: e.code || String(e.message).slice(0, 40) };
   }
   if (tags.length === 0) return { ok: false, error: 'zero v* tags in checkout' };
-  const latest = tags[0];
+  // The glob admits any `v` prefix; only vX.Y.Z is a release tag (r1 cure).
+  // Non-semver matches are skipped and disclosed, never guessed around.
+  const SEMVER_TAG = /^v\d+\.\d+\.\d+$/;
+  const skipped = [];
+  let latest = null;
+  for (const tag of tags) {
+    if (SEMVER_TAG.test(tag)) {
+      latest = tag;
+      break;
+    }
+    skipped.push(tag);
+  }
+  if (latest === null) {
+    return { ok: false, error: `no semver v* tag (non-semver candidates: ${skipped.join(',')})` };
+  }
   let since = 'unknown';
   try {
     const r = spawnSync('git', ['-C', REPO, 'rev-list', '--count', `${latest}..HEAD`], { encoding: 'utf8' });
@@ -123,7 +150,7 @@ function gitProbe(anchorRef) {
   } catch {
     /* disclosed as unknown below */
   }
-  return { ok: true, latest, since, matchesAnchor: latest === anchorRef };
+  return { ok: true, latest, since, skipped, matchesAnchor: latest === anchorRef };
 }
 
 /** Map a raw dependency value to {kind, ref}; kind: tag|unknown|none. */
@@ -135,6 +162,10 @@ export function classifyPin(raw) {
 }
 
 /** Print a manifest value space-free so RESULT fields stay token-parseable. */
+// INFO (r1 cure): the space-free JSON.stringify(v) form is used ONLY by the
+// PIN-DUAL line's pin=/dev-pin= fields — an npm spec is single-token by
+// grammar, so a non-string value can only ever be noise: stringify it
+// compactly rather than let `[object Object]` or spaced JSON enter the line.
 function showVal(value) {
   return typeof value === 'string' ? value : String(JSON.stringify(value) ?? 'undefined');
 }
@@ -194,7 +225,9 @@ export function main(argv = process.argv.slice(2)) {
       anchorDivergence = !probe.matchesAnchor;
       lines.push(
         `GIT latest-tag=${probe.latest} anchor=${anchorRef} divergence=${anchorDivergence ? 'yes' : 'no'} ` +
-        `master-commits-since-anchor=${probe.since} (informational: untagged master is normal between owner rituals)`,
+        `master-commits-since-anchor=${probe.since}` +
+        (probe.skipped.length ? ` skipped-non-semver=${probe.skipped.join(',')}` : '') +
+        ` (informational: untagged master is normal between owner rituals)`,
       );
     }
   } else {
@@ -301,7 +334,7 @@ export function main(argv = process.argv.slice(2)) {
   for (const t of EXPECTED_DIRECT) {
     let state = 'ACTIVE';
     if (unsatisfiedTolerances.has(t.repo)) {
-      state = 'UNCONSUMED (nothing is pinned to this value anymore — remove the entry deliberately)';
+      state = 'UNCONSUMED (no consumed pin matches this tolerance — check-pin-skew only classifies pins it reads, so the entry may be stale after a bump or rename; remove or re-point it deliberately)';
     } else if (today > t.expires) {
       // Display clarity only (r1 INFO-2): the conviction rides the RESULT
       // line, the summary and the exit code — never this word.

@@ -459,14 +459,20 @@ nothing in the estate enforced pin equality. This gate walks the JS consumers
 `phlix-mobile-client`), reads each `@phlix/tokens` dependency pin, and
 requires every **direct** pin to equal the release anchor — the tag form
 `github:detain/phlix-tokens#vX.Y.Z` matching `package.json`'s own `version`.
-`phlix-console-client` (PHP TUI), the PHP hosts, and `phlix-syncplay` (its own
-registry package) declare no npm pin for this package and are out of this
-roster by type.
+Out of this roster **by type, not by oversight**: `phlix-console-client` is a
+PHP TUI with no `package.json` at all (it mirrors the palette through its own
+`src/Ui/Theme.php`); `phlix-server`/`phlix-hub` are PHP hosts whose only npm
+manifest is the vendored web-ui SPA, which carries no pin for this package —
+their real anchor is the non-npm one disclosed below, verified in their own
+lanes; `phlix-syncplay` is a JS package on its own published train (v0.1.x)
+whose manifest pins the sibling `@phlix/contracts`, not this package.
 
 - **Anchor + git probe.** The expected ref comes from this repo's
   `package.json` version; a `git tag --list 'v*' --sort=-v:refname` probe
-  reports the latest published tag and the untagged-master distance as
-  informational lines (`master-commits-since-anchor=`), and only a
+  keeps only semver `vX.Y.Z` tags as the latest published tag (stray
+  non-semver `v*` matches are skipped and disclosed as
+  `skipped-non-semver=`), and reports the untagged-master distance as an
+  informational line (`master-commits-since-anchor=`); only a
   published-tag-behind-anchor divergence counts toward skew. `--no-git`
   prints `GIT skipped=1`; an unreadable repo prints `GIT-UNKNOWN`.
 - **Dated tolerance, never an undated excuse.** Between owner tag rituals a

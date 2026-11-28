@@ -437,6 +437,49 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Comment/doc-only, no behavior or artifact change.
 
 ### Fixed
+- (TOK-S16-fix2, pin-skew gate r1 follow-on cures — scripts/check-pin-skew.mjs +
+  test/pin-skew.test.mjs + README.md) S-tokens-16 round-1 follow-on review
+  (0 critical/0 major/3 minor/4 info; its line coordinates pre-dated the
+  fix1 restructure — the "sorted" wording, `ACTIVE-EXPIRED`, `PIN-DUAL`,
+  and the space-free `showVal` it cited were already disk-current from
+  fix1; what genuinely remained is cured here). Anchor probe hardened:
+  `git tag --list 'v*'` results are now filtered to `vX.Y.Z` semver before
+  "latest" is chosen, so a stray `v2`, `v0.3.0-beta.1` or `vault-test`
+  tag can never become a broken `latest-tag=`/false `divergence=yes`;
+  skipped non-semver candidates are disclosed on the GIT line as
+  `skipped-non-semver=` (omitted when none), and a checkout whose only
+  `v*` tags are non-semver fails the probe as unknown rather than
+  guessing. Roster-exclusion wording replaced with verified by-type
+  truth (script docblock + README): phlix-console-client has no
+  package.json at all (it mirrors the palette in its own PHP
+  src/Ui/Theme.php); the PHP hosts' only npm manifests are the vendored
+  web-ui SPA, which carries no pin (their real anchor is non-npm — the
+  server's ColorsCssParityTest pins TOKENS_COMMIT cfae43fd at tag
+  v0.2.3 and verifies it in its own lane); phlix-syncplay is a JS train
+  that pins @phlix/contracts, not this package (an earlier shorthand
+  calling its package.json name declaration a "self-pin" was a
+  misattribution — grep proved the string appears only as its `name`).
+  `UNCONSUMED` message now names both ways an entry goes stale (a bump
+  or a rename) and tells the operator to remove or re-point it
+  deliberately. Test layer gained three real-tree guards: defaults
+  coherence (source-shape pins that root resolves to the script repo's
+  parent and pkg to ITS package.json, plus a behavioral default-argv
+  PASS run), the r1 reviewer's own misconfiguration class — passing a
+  sibling manifest (phlix-syncplay/package.json) as `--pkg` now
+  convicts with `divergence=yes` VERDICT FAIL because the git tag
+  oracle reads this repo regardless of which manifest is anchored
+  (teeth echoed: rc=1), and a precondition pin that every `v*` tag in
+  this checkout is semver so the skip-disclosure path stays honest.
+  Fixture-edge record: real phlix-ui also pins `@phlix/contracts#v0.5.8`
+  + `@phlix/syncplay#v0.1.8` in dependencies while the `@phlix/tokens`
+  pin lives in devDependencies — the reason section-aware reads matter.
+  `showVal` gained an INFO comment (its space-free JSON feed only feeds
+  the PIN-DUAL `pin=`/`dev-pin=` fields; npm specs are single tokens).
+  Measured at this fix: real-tree run VERDICT PASS rc=0 (latest-tag=v0.2.3
+  divergence=no master-commits-since-anchor=36 — an informational count
+  deliberately not pinned by any test); test/pin-skew 19 passed (16 + 3
+  arms); full battery 12 files / 263 tests (260 + 3); `npm run build`
+  rc=0 with zero src/dist drift.
 - (TOK-S16-fix1, pin-skew gate r1 cures — scripts/check-pin-skew.mjs +
   test/pin-skew.test.mjs + README.md) S-tokens-16 round-1 review
   (0 critical/0 major/2 minor/2 info): wording truth — the gate's RESULT
