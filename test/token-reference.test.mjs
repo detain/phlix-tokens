@@ -57,6 +57,14 @@ describe('token reference doc', () => {
     expect(committed).toContain(`${distinctPropertyCount(tokens)} distinct custom properties`);
     // Characterization of the scan itself: if name collection ever went
     // vacuous, the loop above would pass on nothing.
-    expect(names.size).toBeGreaterThanOrEqual(140);
+    //
+    // EXACT census, not a floor (S-tokens-12 / phlix-tokens-006): the
+    // previous `>= 140` let the S-tokens-13 alias rotation (140 -> 142)
+    // slide through without a single red, silently falsifying the README's
+    // "(140 at last census)" claim. The census is now pinned to the final
+    // byte truth on all three surfaces by test/naming-laws.test.mjs; this
+    // equality keeps the doc-coverage scan honest to the same number.
+    // Any token add/remove/rename must re-bless BOTH files in one commit.
+    expect(names.size).toBe(142);
   });
 });

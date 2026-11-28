@@ -201,10 +201,15 @@ consumption pattern is the two-argument `var(--x, literal)` fallback form
 phlix-ui uses everywhere — it survives partial imports and load-order
 failure. Re-count the surface area with
 `grep -hoE -- '--[a-zA-Z0-9-]+:' src/css/*.css | sort -u | wc -l`
-(140 at last census; the full enumeration is `dist/tokens.json`) — and the
+(142 at last census — rotated from 140 by the S-tokens-13 alias extension;
+the full enumeration is `dist/tokens.json`) — and the
 family set with
 `grep -hoE -- '--[a-zA-Z0-9-]+:' src/css/*.css | sed 's/^--//; s/:$//' | cut -d- -f1 | sort -u`
-(27 names).
+(27 names). Every law in this section — the grammar, the 11 bare heads, the
+27 first segments, the census figure, the `--phlix-` ban and the `--color-*`
+pure-alias rule — is an executable pin in `test/naming-laws.test.mjs`, read
+from the artifact bytes (`src/css/*.css`, `src/tokens.generated.json`,
+`dist/tokens.json`), so prose and surface cannot drift apart unnoticed.
 
 **`--text-*` is two families.** Colors: `--text`, `--text-muted`,
 `--text-subtle`, `--text-faint`, `--text-on-accent` (defined in

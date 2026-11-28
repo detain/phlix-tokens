@@ -7,6 +7,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- (TOK-S12, README Naming laws → executable pins — naming-laws suite)
+  phlix-tokens-006: the Naming section was prose-only — the grammar
+  `--<family>[-<role>[-<variant>]]`, the 11 bare heads, the 27 first
+  segments, the token census, the `--phlix-` ban and the `--color-*`
+  pure-alias rule could each be silently falsified by a rename, addition or
+  literal-backed alias with nothing reddening. New test/naming-laws.test.mjs
+  (vitest, the repo's established harness) pins all six, read from the final
+  artifact bytes only — src/css/*.css, src/tokens.generated.json and
+  dist/tokens.json are set-equality-locked and the census is pinned EXACT at
+  142; the alias law scans declarations with the generator's own
+  scripts/lib parseRules (import only, no script edits). Doc-authority
+  correction: the README claimed "(140 at last census)" — the name set
+  rotated to 142 under the S-tokens-13 alias extension (f763b500) and the
+  prose was never re-blessed; the old `>= 140` floor in
+  test/token-reference.test.mjs had slid that rotation through unnoticed, so
+  it becomes an exact-142 equality and the README is corrected to 142 with a
+  dated rotation note plus a pointer sentence to the new pins.
+  Mutation-proven nine ways on a scratch copy: a 4-segment rename convicts
+  the grammar pin; a bare-head rename convicts the bare-heads pin; an
+  amber→gold family swap convicts the inventory pin; a consistent
+  `--color-muted` removal convicts the census pins in BOTH files while
+  names.size=141 passes the old floor (the recorded weakness); a
+  `--phlix-legacy` injection convicts the ban pin (name and byte legs) plus
+  the drift pin; a literal-valued and a chained alias each convict the
+  pure-alias pin alone; a src/css-only rename without re-blessing the maps
+  convicts the tri-surface equality pin alone. Control runs green before and
+  after every tamper. src/, scripts/, dist/ and docs/ byte-ident before and
+  after the battery (the tests read the artifacts, never rebuild them);
+  battery 226→232 tests (+6 in the new file), 9→10 files, zero failures;
+  tsc and eslint clean.
 - (TOK-S09, full regeneration-drift pin — sampled json round-trip replaced)
   phlix-tokens-005: the 'generated json round-trips' guard SAMPLED three keys
   of src/tokens.generated.json against the runtime import — the exact blind
