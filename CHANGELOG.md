@@ -7,6 +7,23 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- (L-tokens-1210, audit gate — scripts/audit-gate.mjs +
+  scripts/lib/audit-gate-lib.mjs + test/audit-gate.test.mjs + ci.yml `audit`
+  job) Estate CI sweep disclosure: this repo had NO npm-audit leg while the
+  dev chain carried four live advisories — cross-spawn 7.0.6 under
+  GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh (high) and
+  GHSA-w3gc-668g-rf8f (high), plus minimatch 11.0.9 under
+  GHSA-3924-r96c-gp9w (low). All four cured in-parent-range the same day by
+  lock-only `npm update cross-spawn minimatch` (package.json untouched):
+  cross-spawn 7.1.2, minimatch 11.0.12; `npm audit` now reports zero. The
+  gate (ported from the phlix-windows-client reference design) enforces the
+  subset law over an explicitly justified allow-list at ANY severity — the
+  list starts and stands EMPTY — and fails loud on broken audit output
+  (exit 2), never reading a silent failure as green. Its pure half lives in
+  scripts/lib/ per the symlink-safe structural law; the test pins the four
+  cured ids must-stay-gone, the exact empty set, and the fail-loud workflow
+  wiring. Dependabot PR #18 (minimatch 11.0.10) stays the owner's call —
+  the standing lock already carries one line above it.
 - (TOK-S16, pin-skew gate — scripts/check-pin-skew.mjs +
   test/pin-skew.test.mjs) phlix-tokens-013 Med: split pins were enforced
   nowhere — phlix-ui carried `github:detain/phlix-tokens#v0.2.1` while the

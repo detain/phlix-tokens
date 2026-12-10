@@ -641,6 +641,36 @@ whose manifest pins the sibling `@phlix/contracts`, not this package.
   roster order declared in the script; `test/pin-skew.test.mjs`
   pins the real-tree literals and mutates scratch fixtures for teeth.
 
+## Audit gate
+
+`node scripts/audit-gate.mjs` — the npm-audit hard gate (estate CI sweep
+L-tokens-1210, 2026-12-10, wired as the `audit` job of CI). Before it the
+repo shipped no audit leg at all; the founding run measured a CRITICAL
+cross-spawn trio (GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+GHSA-w3gc-668g-rf8f on 7.0.6) plus a LOW minimatch advisory
+(GHSA-3924-r96c-gp9w on 11.0.9) sitting unwatched in the dev chain. All
+four were curable inside the declared parent ranges — eslint's `^7.0.6`
+admits 7.1.2, the `overrides.minimatch: ^11.0.8` admits 11.0.12 — and the
+same lane took them with a lock-only `npm update cross-spawn minimatch`
+(package.json untouched). The gate is ported from the phlix-windows-client
+reference design and is STRICTER than a bare `npm audit
+--audit-level=high` step: it passes only while every reported GHSA id is
+explicitly allow-listed, at ANY severity — lows included, which a
+threshold step hides — so the standing allow-list is EMPTY (maximum
+strictness) and any new advisory reddens CI. A broken, unparseable, or
+shape-unrecognized audit is never read as green. The pure half lives in
+`scripts/lib/audit-gate-lib.mjs` (the symlink-safe structural split — no
+is-main guard anywhere); `test/audit-gate.test.mjs` pins the four cured
+ids as must-stay-gone, pins the exact EMPTY allow-list, exercises the
+subset/case-insensitivity laws through an injected synthetic map, and
+convicts neutering vectors in the workflow wiring. Dependabot PR #18
+(minimatch 11.0.10, LOW-only) stays the owner's call: the lock already
+carries one line above it.
+
+- **Exit codes:** `0` pass (clean, or every reported id allow-listed), `1`
+  unlisted advisory (or more), `2` structural — the audit verdict was
+  unreadable, which is never a green verdict.
+
 ## Adding a theme — contributor runbook
 
 A fourth theme is a vocabulary event, not just a CSS edit: three repos

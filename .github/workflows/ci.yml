@@ -1,8 +1,9 @@
 # @phlix/tokens — CI
 #
 # Deterministic gate: regenerate tokens (must be a no-op vs the committed
-# artifact), typecheck, build, and run the full vitest suite. Runs on every push
-# to master and on pull requests, plus manual dispatch.
+# artifact), typecheck, build, and run the full vitest suite — plus a hard
+# npm-audit leg. Runs on every push to master and on pull requests, plus
+# manual dispatch.
 name: tokens-ci
 
 on:
@@ -69,3 +70,27 @@ jobs:
         with:
           api-token: ${{ secrets.CODACY_API_TOKEN }}
           coverage-reports: ./coverage/lcov.info
+
+  # Audit gate (estate CI sweep L-tokens-1210, 2026-12-10). Before this job
+  # existed the repo shipped NO npm-audit leg at all — the founding run
+  # measured a CRITICAL cross-spawn trio + a LOW minimatch advisory sitting
+  # unwatched in the dev chain (both cured the same day inside the declared
+  # parent ranges: lock-only cross-spawn 7.0.6 → 7.1.2, minimatch 11.0.9 →
+  # 11.0.12, package.json untouched). scripts/audit-gate.mjs is STRICTER than
+  # a bare `npm audit --audit-level=high` step: it passes only while every
+  # reported advisory id is explicitly allow-listed (the list started EMPTY
+  # and stays empty = maximum strictness), reddens on ANY unlisted id at ANY
+  # severity — lows included, which a threshold step hides — and exits 2 on a
+  # broken/unreadable audit instead of treating it as green. Ceiling-silence
+  # law: no continue-on-error, no `|| true` on this leg, ever.
+  audit:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: npm-audit gate (subset law over an explicitly justified allow-list)
+        run: node scripts/audit-gate.mjs
