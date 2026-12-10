@@ -7,6 +7,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- (TOK-S18-refutation, roku contract-check branch resolved by absence —
+  CHANGELOG.md record only, no artifact change) phlix-tokens-035 Low: the
+  S-tokens-18 roku leg was conditional — "if a themed palette file exists,
+  add the analogous contract check to that repo's suite; if not, record
+  refutation note in the register." The refutation is true, and this entry
+  is that note — recorded 2026-12-10 because the execution-era carriers
+  landed the code without ever writing it down (audit-G091 convicted the
+  gap). Probes at both the execution era and now: phlix-roku-client
+  `source/**/themes*.brs` matches zero files — its source/ holds only
+  lib/, main.brs, player/, roku_modules/ and rooibos/, and no .brs in the
+  tree carries package palette hexes (grep '#f5a524' and '#0066cc' across
+  source/: zero hits); the plan's named Roku-side candidate is
+  tests/unit/Theme.test.brs alone. The plan's Files column also spells the
+  path phlix-tokens/source/**/themes*.brs — the package tree contains zero
+  .brs files, so the refutation covers that prefix too. With no hand-copied
+  palette there is no drift surface to pin: the roku leg contributes no
+  suite change anywhere, and the package-side leg was declared "none"
+  (dist/tokens.json is already exported via the ./tokens.json mapping). The
+  substantive deliverable stands in the mobile carriers: phlix-mobile-client
+  1a99a8c2a cured the retired link '#0066cc' to the package daylight accent
+  '#f5a524' (src/theme/tokens.ts:82) and added the jest contract fixture
+  src/theme/tokens.contract.test.ts asserting mobile link/accent values
+  against node_modules/@phlix/tokens/tokens.json — making the JS/JSON
+  artifacts load-bearing per finding 035 — with ab936f79d restoring the
+  lock's parent form around the surgical @phlix/tokens node; the new
+  dependency edge github:detain/phlix-tokens#v0.2.3 in mobile package.json
+  is disclosed as the plan required.
 - (L-tokens-1210, audit gate — scripts/audit-gate.mjs +
   scripts/lib/audit-gate-lib.mjs + test/audit-gate.test.mjs + ci.yml `audit`
   job) Estate CI sweep disclosure: this repo had NO npm-audit leg while the
