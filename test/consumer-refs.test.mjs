@@ -48,7 +48,7 @@ const SIBLINGS_PRESENT = SIBLING_SRCS.every(existsSync);
 
 // Transcribed from the 2026-11-27 measured run against the real trees at
 // phlix-tokens 23adbd39 (canonical set = every --* key in dist/tokens.json,
-// the same 142 the naming-laws census pins) plus each consumer's local
+// the same 144 the naming-laws census pins) plus each consumer's local
 // definitions. Sorted by name. This IS the phlix-tokens-003 residual roster;
 // each row rides a consumer-side follow-up (plan soft-order note).
 const DEFERRED_ROSTER = [
@@ -114,11 +114,11 @@ function deferredLines(out) {
 }
 
 describe('consumer-reference gate — real sibling trees', () => {
-  it.skipIf(!SIBLINGS_PRESENT)('resolves against the exact canonical census of 142', () => {
+  it.skipIf(!SIBLINGS_PRESENT)('resolves against the exact canonical census of 144', () => {
     const { code, out } = runGate([]);
     expect(code).toBe(0);
     const header = out.split('\n').find((l) => l.startsWith('root='));
-    expect(facts(header)['canonical-token-names']).toBe('142');
+    expect(facts(header)['canonical-token-names']).toBe('144');
   });
 
   it.skipIf(!SIBLINGS_PRESENT)('pins each consumer undefined/deferred/new exactly', () => {

@@ -65,6 +65,7 @@ describe('token reference doc', () => {
     // byte truth on all three surfaces by test/naming-laws.test.mjs; this
     // equality keeps the doc-coverage scan honest to the same number.
     // Any token add/remove/rename must re-bless BOTH files in one commit.
-    expect(names.size).toBe(142);
+    // Dated rotation: 142 -> 144 with the PLATE-12u scrim pair.
+    expect(names.size).toBe(144);
   });
 });

@@ -236,14 +236,16 @@ guard). The CLI `scripts/generate-tokens.mjs`, the test suite, and
 
 The grammar is `--<family>[-<role>[-<variant>]]`. The role is optional: the
 bare family-head is a token in its own right — `--accent`, `--ambient`,
-`--bg`, `--border`, `--error`, `--info`, `--success`, `--surface`, `--text`,
-`--vignette`, `--warning` (11 at last census). Families are bare nouns; the
-full set of first segments is 27: `accent`, `amber` (the palette ramp),
+`--bg`, `--border`, `--error`, `--info`, `--scrim`, `--success`, `--surface`,
+`--text`, `--vignette`, `--warning` (12 at last census — `--scrim` joined
+with the PLATE-12u scrim pair). Families are bare nouns; the
+full set of first segments is 28: `accent`, `amber` (the palette ramp),
 `ambient`, `bg`, `border`, `color` (the legacy alias namespace — see
 below), `control` (density geometry), `dur`, `ease`, `error`, `field`,
 `font`, `fw` (font weight), `glow`, `grain`, `info`, `leading`, `radius`,
-`shadow`, `space`, `stack`, `success`, `surface`, `text`, `tracking`,
-`vignette`, `warning`. There is deliberately **no `--phlix-` prefix**: the
+`scrim`, `shadow`, `space`, `stack`, `success`, `surface`, `text`,
+`tracking`, `vignette`, `warning`. There is deliberately **no `--phlix-`
+prefix**: the
 bare names are the frozen contract — the server's `ThemeTokenAllowlist`
 governs which of them plugin themes may override, and renaming is a
 breaking cascade across server, ui, and every client. The blessed
@@ -251,12 +253,13 @@ consumption pattern is the two-argument `var(--x, literal)` fallback form
 phlix-ui uses everywhere — it survives partial imports and load-order
 failure. Re-count the surface area with
 `grep -hoE -- '--[a-zA-Z0-9-]+:' src/css/*.css | sort -u | wc -l`
-(142 at last census — rotated from 140 by the S-tokens-13 alias extension;
+(144 at last census — rotated from 142 by the PLATE-12u scrim pair,
+itself from 140 by the S-tokens-13 alias extension;
 the full enumeration is `dist/tokens.json`) — and the
 family set with
 `grep -hoE -- '--[a-zA-Z0-9-]+:' src/css/*.css | sed 's/^--//; s/:$//' | cut -d- -f1 | sort -u`
-(27 names). Every law in this section — the grammar, the 11 bare heads, the
-27 first segments, the census figure, the `--phlix-` ban and the `--color-*`
+(28 names). Every law in this section — the grammar, the 12 bare heads, the
+28 first segments, the census figure, the `--phlix-` ban and the `--color-*`
 pure-alias rule — is an executable pin in `test/naming-laws.test.mjs`, read
 from the artifact bytes (`src/css/*.css`, `src/tokens.generated.json`,
 `dist/tokens.json`), so prose and surface cannot drift apart unnoticed.
@@ -567,7 +570,7 @@ resolve to a real custom property. It walks `src/` of `phlix-ui`,
 repo), extracts every bare `var(--name)` use — fallback forms like
 `var(--x, #fff)` never count — subtracts each consumer's own local
 definitions (CSS declarations, quoted style keys, `setProperty`), and
-resolves the remainder against the 142 canonical names in
+resolves the remainder against the 144 canonical names in
 `dist/tokens.json`.
 
 - **Grandfathered roster.** 21 names measured dead in `phlix-ui` on
@@ -724,7 +727,7 @@ Checklist, in order, for adding e.g. `dawn`:
    dev checkout (siblings present) before cascading.
 6. **Run the consumer-reference gate.** `node scripts/check-consumer-refs.mjs`
    — a pure theme-add introduces no new custom-property names, so it must stay
-   green against the unchanged 142-name roster; if it prints `NEW-VIOLATION`,
+   green against the unchanged 144-name roster; if it prints `NEW-VIOLATION`,
    you added a token, which is the frozen-surface class below, not this
    runbook.
 7. **Cross-repo cascade, in custody order** (extends "Releasing tokens — the
@@ -766,7 +769,7 @@ Checklist, in order, for adding e.g. `dawn`:
 across `density.css` + the `Density`/`DENSITY_NAMES` tuple (remember the lib
 mirror pin and the two render-path notes in `scripts/lib/tokens.mjs`). Adding
 a **token name** — for any theme — is the frozen-surface class: server
-allowlist + transcription, the 142-name census rows above, and a coordinated
+allowlist + transcription, the 144-name census rows above, and a coordinated
 consumer bump; it never rides a theme-add.
 
 ## Scripts

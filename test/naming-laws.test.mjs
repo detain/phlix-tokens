@@ -12,12 +12,14 @@
 // inputs to themselves, and each literal list is transcribed verbatim from
 // the prose it enforces.
 //
-// Census figure: 142 at final bytes. The README said "140 at last census";
+// Census figure: 144 at final bytes. The README said "140 at last census";
 // S-tokens-13's alias extension re-declared --color-muted/--surface-1 per
 // theme block and rotated the name set to 142, and the prose was never
 // re-blessed. The prior test floor (test/token-reference.test.mjs) was
 // `>= 140`, which the rotation slipped through unnoticed — the exact weak-
-// floor failure this step converts to equality.
+// floor failure this step converts to equality. Dated rotation: the PLATE-12u
+// scrim mint (--scrim + --scrim-blur, colors.css theme blocks) moved 142 ->
+// 144 in the same commit this pin rotates.
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -33,11 +35,12 @@ const DIST_JSON = join(REPO, 'dist', 'tokens.json');
 
 // README → Naming, verbatim census figure (the `wc -l` of the re-count
 // command at the end of the census sentence). Rotated 140 -> 142 by the
-// S-tokens-13 alias landing f763b500; this pin is the same-commit re-bless.
-const CENSUS = 142;
+// S-tokens-13 alias landing f763b500; rotated 142 -> 144 by the PLATE-12u
+// scrim pair; this pin is the same-commit re-bless.
+const CENSUS = 144;
 
 // README → Naming, the bare family-head list ("the bare family-head is a
-// token in its own right — ... (11 at last census)").
+// token in its own right — ... (12 at last census)").
 const BARE_HEADS = [
   '--accent',
   '--ambient',
@@ -45,6 +48,7 @@ const BARE_HEADS = [
   '--border',
   '--error',
   '--info',
+  '--scrim',
   '--success',
   '--surface',
   '--text',
@@ -52,7 +56,7 @@ const BARE_HEADS = [
   '--warning',
 ];
 
-// README → Naming, "the full set of first segments is 27" (parenthetical
+// README → Naming, "the full set of first segments is 28" (parenthetical
 // glosses dropped; the names are the claim).
 const FIRST_SEGMENTS = [
   'accent',
@@ -73,6 +77,7 @@ const FIRST_SEGMENTS = [
   'info',
   'leading',
   'radius',
+  'scrim',
   'shadow',
   'space',
   'stack',
@@ -118,7 +123,7 @@ function mapPropertyNames(envelope) {
 const setEquals = (a, b) => a.size === b.size && [...a].every((n) => b.has(n));
 
 describe('naming laws (README → Naming, executable)', () => {
-  it('the three surfaces carry one identical name census, exactly 142 strong', () => {
+  it('the three surfaces carry one identical name census, exactly 144 strong', () => {
     const css = cssDeclarationNames();
     const gen = mapPropertyNames(JSON.parse(readFileSync(GEN_JSON, 'utf8')));
     const dist = mapPropertyNames(JSON.parse(readFileSync(DIST_JSON, 'utf8')));
@@ -139,18 +144,18 @@ describe('naming laws (README → Naming, executable)', () => {
     expect(names.size).toBe(CENSUS);
   });
 
-  it('bare family-heads are exactly the README 11', () => {
+  it('bare family-heads are exactly the README 12', () => {
     const names = mapPropertyNames(JSON.parse(readFileSync(GEN_JSON, 'utf8')));
     const bare = [...names].filter((n) => !n.slice(2).includes('-')).sort();
     expect(bare).toEqual([...BARE_HEADS].sort());
-    expect(bare.length).toBe(11);
+    expect(bare.length).toBe(12);
   });
 
-  it('first segments are exactly the README 27', () => {
+  it('first segments are exactly the README 28', () => {
     const names = mapPropertyNames(JSON.parse(readFileSync(GEN_JSON, 'utf8')));
     const segments = new Set([...names].map((n) => n.slice(2).split('-')[0]));
     expect([...segments].sort()).toEqual([...FIRST_SEGMENTS].sort());
-    expect(segments.size).toBe(27);
+    expect(segments.size).toBe(28);
   });
 
   it('no --phlix- prefix anywhere in the census or the artifact bytes', () => {

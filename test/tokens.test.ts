@@ -1213,9 +1213,12 @@ describe('generated token value-format census (S-tokens-07 / phlix-tokens-027)',
     // S-tokens-13 (phlix-tokens-034): +14 hex leaves — --color-muted and
     // --surface-1 declared in all three theme blocks, each landing in base
     // (nocturne's `:root,` selector), tokens.<theme> and themes.<theme>.
-    expect(leaves.length).toBe(868);
+    // PLATE-12u: +14 leaves — --scrim (rgba) + --scrim-blur (dim px) declared
+    // in all three theme blocks of colors.css, each materializing in base,
+    // tokens.<theme> and themes.<theme>: rgba 98 -> 105, dim 190 -> 197.
+    expect(leaves.length).toBe(882);
     expect(counts).toEqual({
-      hex: 328, rgba: 98, num: 77, dim: 190, clamp: 30, bezier: 20, shadow: 110, stack: 15,
+      hex: 328, rgba: 105, num: 77, dim: 197, clamp: 30, bezier: 20, shadow: 110, stack: 15,
     });
   });
 

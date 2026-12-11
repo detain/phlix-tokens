@@ -18,8 +18,12 @@
    from phlix-tokens-034 (S-tokens-13) join the alias set on that same
    discipline: --color-muted → --text-muted, --surface-1 → --surface-2.
 
-   Atmosphere hooks (--grain-opacity / --vignette / --ambient) live here too.
-   Elevation lives in shadow.css; motion in motion.css; density in density.css.
+   Atmosphere hooks (--grain-opacity / --vignette / --ambient) live here too,
+   alongside the overlay scrim pair (--scrim / --scrim-blur: the theme-tuned
+   darkening layer + backdrop blur behind Modal/Sheet/CommandPalette, minted
+   for S-ui-design-42 so the three scrims stop hand-rolling per-component
+   rgba literals). Elevation lives in shadow.css; motion in motion.css;
+   density in density.css.
  * @copyright 2026 Joe Huss <detain@interserver.net>
    ============================================================================ */
 
@@ -77,6 +81,12 @@
   --grain-opacity: 0.05;
   --vignette: rgba(0, 0, 0, 0.55);
   --ambient:  rgba(245, 165, 36, 0.22);
+  /* overlay scrim — dimming layer + backdrop blur behind Modal/Sheet/Palette.
+     Nocturne equals the de-facto estate scrim ui hand-rolled pre-design-42
+     (rgba(0,0,0,0.6) + blur(4px)); keep --scrim-blur a px scalar so consumers
+     write blur(var(--scrim-blur)). */
+  --scrim: rgba(0, 0, 0, 0.60);
+  --scrim-blur: 4px;
 
   /* legacy aliases (back-compat for un-migrated components) + near-miss
      aliases --color-muted / --surface-1 (phlix-tokens-034, S-tokens-13) */
@@ -138,6 +148,11 @@
   --grain-opacity: 0.025;
   --vignette: rgba(74, 55, 20, 0.10);
   --ambient:  rgba(245, 165, 36, 0.18);
+  /* warm-tinted dark scrim — rgba(0,0,0,.6) would crush the cream palette
+     (daylight posture is "softer": brown-tinted shadows, light vignette);
+     body derived from --text #2a2017, alpha lifted off the vignette tier. */
+  --scrim: rgba(42, 32, 23, 0.45);
+  --scrim-blur: 4px;
 
   --color-bg:               var(--bg);
   --color-surface:          var(--surface);
@@ -197,6 +212,11 @@
   --grain-opacity: 0.06;
   --vignette: rgba(0, 0, 0, 0.70);
   --ambient:  rgba(245, 165, 36, 0.24);
+  /* heavier black scrim — on true-black OLED the page beneath needs more alpha
+     to separate from a floating sheet (mirrors midnight's 0.70 vignette /
+     0.85 glass-strong ladder); blur stays 4px for uniform retune (design-42). */
+  --scrim: rgba(0, 0, 0, 0.70);
+  --scrim-blur: 4px;
 
   --color-bg:               var(--bg);
   --color-surface:          var(--surface);
