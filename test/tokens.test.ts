@@ -788,6 +788,62 @@ describe('theme parity', () => {
 });
 
 // ---------------------------------------------------------------------------
+// PLATE-12u — overlay scrim pair (--scrim / --scrim-blur).
+// The scrim is the theme-tuned darkening layer + backdrop blur behind
+// Modal/Sheet/CommandPalette, minted to un-gate S-ui-design-42 (the three
+// scrims stop hand-rolling per-component rgba literals). Nocturne equals the
+// de-facto estate scrim ui hand-rolled pre-design-42 (Modal.vue/Sheet.vue
+// background rgba(0,0,0,0.6) + backdrop-filter blur(4px)); --scrim-blur is a
+// px scalar so consumers write blur(var(--scrim-blur)).
+// Teeth: strip any one theme block's declaration in src/css/colors.css and
+// the per-block count reds (CSS bytes read here are comment-stripped, so a
+// comment mention can never fake a declaration); drop it from one theme map
+// and the per-theme resolve pin reds; edit one value and the roster reds.
+// ---------------------------------------------------------------------------
+describe('overlay scrim pair (PLATE-12u, un-gates S-ui-design-42)', () => {
+  const SCRIM_VALUES: Record<(typeof THEMES)[number], string> = {
+    nocturne: 'rgba(0, 0, 0, 0.60)',
+    daylight: 'rgba(42, 32, 23, 0.45)',
+    midnight: 'rgba(0, 0, 0, 0.70)',
+  };
+
+  it('--scrim and --scrim-blur are declared exactly once per theme block of colors.css', () => {
+    for (const name of ['--scrim', '--scrim-blur'] as const) {
+      const re = new RegExp(`^\\s*${name}:\\s*[^;]+;\\s*$`, 'gm');
+      const hits = COLORS_CSS_STRIPPED.match(re) ?? [];
+      // Three blocks: `:root,[data-theme='nocturne']`, daylight, midnight.
+      expect(hits, `${name} must be declared exactly once per theme block`).toHaveLength(3);
+    }
+  });
+
+  it.each(THEMES)('%s theme map carries the scrim pair (generated surface)', (theme) => {
+    expect(tokens[theme]['--scrim']).toBe(SCRIM_VALUES[theme]);
+    expect(tokens[theme]['--scrim-blur']).toBe('4px');
+  });
+
+  it.each(THEMES)('resolveTheme(%s) resolves the scrim pair (no leaked var())', (theme) => {
+    const resolved = resolveTheme(theme);
+    expect(resolved['--scrim'], `${theme}: --scrim missing`).toBe(SCRIM_VALUES[theme]);
+    expect(resolved['--scrim-blur'], `${theme}: --scrim-blur missing`).toBe('4px');
+  });
+
+  it('dist/tokens.json ships the same per-theme scrim values (three-surface equality)', () => {
+    const dist = JSON.parse(
+      readFileSync(join(__dirname, '..', 'dist', 'tokens.json'), 'utf8'),
+    ) as { tokens: Record<string, Record<string, string>> };
+    for (const theme of THEMES) {
+      expect(dist.tokens[theme]['--scrim'], `dist --scrim (${theme})`).toBe(SCRIM_VALUES[theme]);
+      expect(dist.tokens[theme]['--scrim-blur'], `dist --scrim-blur (${theme})`).toBe('4px');
+    }
+  });
+
+  it('the three scrims are theme-tuned, not one literal pasted everywhere', () => {
+    const set = new Set(THEMES.map((t) => tokens[t]['--scrim']));
+    expect(set.size).toBe(3);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Step CONTRAST — WCAG 2.1 contrast-pair CI guard.
 // For each theme, compute the WCAG 2.1 contrast ratio between the key
 // foreground/background pairs from the RESOLVED theme values and assert AA
