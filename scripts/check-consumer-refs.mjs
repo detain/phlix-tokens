@@ -27,9 +27,11 @@
 //     result is "not verified", never a silent green.
 //
 // EXPECTED_DEFERRED is the grandfathered defect roster left by
-// phlix-tokens-003 after the S-tokens-13 alias landings: each name was
-// measured on disk (2026-11-27, this tree) and rides its own consumer-side
-// follow-up row (plan soft-order note: "file follow-up rows per name").
+// phlix-tokens-003 after the S-tokens-13 alias landings: each name rides its
+// own consumer-side follow-up row (plan soft-order note: "file follow-up
+// rows per name") and the roster itself is re-measured on disk — first
+// transcribed 2026-11-27, rotated 2026-12-11 (see the staircase note at the
+// const).
 // Names outside this roster that resolve nowhere are NEW VIOLATIONS and
 // fail the gate; the roster itself is pinned EXACT (names and occurrence
 // counts) by test/consumer-refs.test.mjs, so a consumer fix, a fix-forward
@@ -45,20 +47,24 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// Sorted exact roster: [name, occurrence-count] measured 2026-11-27 against
-// phlix-ui/src, phlix-tizen-client/src, phlix-console-client/src at these
-// tips, resolved against dist/tokens.json plus each consumer's local
+// Sorted exact roster: [name, occurrence-count] re-measured 2026-12-11
+// against phlix-ui/src, phlix-tizen-client/src, phlix-console-client/src at
+// these tips, resolved against dist/tokens.json plus each consumer's local
 // definitions. Every entry is a genuine dead-CSS reference (zero defs in
 // the package AND zero defs in the consumer, src-wide and outside-src).
+// Dated staircase: transcribed 2026-11-27 (21 names, phlix-tokens 23adbd39);
+// rotated 2026-12-11 from measured reds at the v0.2.4 release boundary —
+// the live tree no longer hits --color-destructive, --color-error-subtle or
+// --color-fg at all (three whole names retired by consumer-side fixes) and
+// reports --color-accent at 3 uses (was 4) and --radius at 1 (was 2); each
+// remaining name re-verified count-for-count against the live gate output.
+// The roster is the debt ledger and shrinks exactly when the debt is paid.
 export const EXPECTED_DEFERRED = [
   ['--accent-alpha', 1],
   ['--bg-secondary', 1],
   ['--bg-tertiary', 1],
-  ['--color-accent', 4],
+  ['--color-accent', 3],
   ['--color-accent-contrast', 1],
-  ['--color-destructive', 2],
-  ['--color-error-subtle', 2],
-  ['--color-fg', 9],
   ['--color-info-subtle', 1],
   ['--color-success-subtle', 1],
   ['--color-warning-subtle', 1],
@@ -66,7 +72,7 @@ export const EXPECTED_DEFERRED = [
   ['--green-5', 1],
   ['--primary', 3],
   ['--primary-alpha', 1],
-  ['--radius', 2],
+  ['--radius', 1],
   ['--red-11', 1],
   ['--space-7', 2],
   ['--text-tertiary', 2],

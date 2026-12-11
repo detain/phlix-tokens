@@ -99,8 +99,13 @@ const CONSUMERS = ['phlix-ui', 'phlix-tizen-client', 'phlix-windows-client', 'ph
 
 // Consumers whose src IMPORTS the package directly: their pin must exist.
 // (Verified 2026-11-27: only phlix-ui imports @phlix/tokens from src;
-// tizen/windows/mobile consume it transitively inside @phlix/ui's bundle.)
-const REQUIRED_PIN = ['phlix-ui'];
+// tizen/windows/mobile consume it transitively inside @phlix/ui's bundle.
+// Re-verified 2026-12-11 (PLATE-12v gate-currency): the S-tokens-18 re-pin
+// wave added '@phlix/tokens' to phlix-mobile-client's devDependencies AND
+// its src/theme/serverTheme.ts imports resolveTheme directly — mobile is a
+// first-class required importer from that day. tizen/windows still consume
+// transitively inside @phlix/ui's bundle, nothing to pin there.)
+const REQUIRED_PIN = ['phlix-ui', 'phlix-mobile-client'];
 
 // Measured 2026-11-27 against the real trees: the honest lag roster.
 // Transcribed EXACT (repo/accepted/expires) by test/pin-skew.test.mjs —

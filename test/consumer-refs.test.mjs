@@ -9,7 +9,9 @@
 //
 // (1) REAL-TREE PINS — the gate run over the actual sibling checkouts on this
 // host. The DEFERRED roster is transcribed HERE as literal [name, uses]
-// pairs, measured from disk 2026-11-27, and asserted 1:1 against the gate's
+// pairs, measured from disk 2026-12-11 (staircase: 2026-11-27 original,
+// rotated at the v0.2.4 release boundary from measured reds), and asserted
+// 1:1 against the gate's
 // output — the script's own EXPECTED_DEFERRED is never imported as input to
 // itself (anti-tautology: editing one side's roster convicts the other).
 // The roster pins both directions of drift: a consumer fix that removes a
@@ -46,20 +48,21 @@ const SIBLING_SRCS = ['phlix-ui', 'phlix-tizen-client', 'phlix-console-client'].
 );
 const SIBLINGS_PRESENT = SIBLING_SRCS.every(existsSync);
 
-// Transcribed from the 2026-11-27 measured run against the real trees at
-// phlix-tokens 23adbd39 (canonical set = every --* key in dist/tokens.json,
+// Transcribed from the 2026-12-11 measured run against the real trees at
+// phlix-tokens e8f6d9a0 (canonical set = every --* key in dist/tokens.json,
 // the same 144 the naming-laws census pins) plus each consumer's local
 // definitions. Sorted by name. This IS the phlix-tokens-003 residual roster;
 // each row rides a consumer-side follow-up (plan soft-order note).
+// Dated staircase: 2026-11-27 transcription had 21 names; the 2026-12-11
+// rotation (measured reds at the v0.2.4 release boundary) retired
+// --color-destructive, --color-error-subtle and --color-fg entirely and
+// re-counted --color-accent 4→3 and --radius 2→1 from the live gate.
 const DEFERRED_ROSTER = [
   ['--accent-alpha', 1],
   ['--bg-secondary', 1],
   ['--bg-tertiary', 1],
-  ['--color-accent', 4],
+  ['--color-accent', 3],
   ['--color-accent-contrast', 1],
-  ['--color-destructive', 2],
-  ['--color-error-subtle', 2],
-  ['--color-fg', 9],
   ['--color-info-subtle', 1],
   ['--color-success-subtle', 1],
   ['--color-warning-subtle', 1],
@@ -67,7 +70,7 @@ const DEFERRED_ROSTER = [
   ['--green-5', 1],
   ['--primary', 3],
   ['--primary-alpha', 1],
-  ['--radius', 2],
+  ['--radius', 1],
   ['--red-11', 1],
   ['--space-7', 2],
   ['--text-tertiary', 2],
@@ -75,9 +78,11 @@ const DEFERRED_ROSTER = [
   ['--transition-normal', 2],
 ];
 
-// undefined/deferred/new per consumer, measured at the same time.
+// undefined/deferred/new per consumer, measured at the same time (the same
+// 2026-12-11 rotation: phlix-ui 21/21/0 → 18/18/0 as its follow-up rows
+// landed; tizen and console unchanged).
 const REAL_FACTS = {
-  'phlix-ui': { undefined: '21', deferred: '21', new: '0' },
+  'phlix-ui': { undefined: '18', deferred: '18', new: '0' },
   'phlix-tizen-client': { undefined: '0', deferred: '0', new: '0' },
   'phlix-console-client': { undefined: '0', deferred: '0', new: '0' },
 };
@@ -214,7 +219,7 @@ describe('consumer-reference gate — scratch mechanics (mutation teeth)', () =>
     expect(deferredLines(out)).toEqual([['--transition-fast', 1]]);
     expect(resultLine(out, 'phlix-ui')).toMatchObject({ undefined: '1', deferred: '1', new: '0' });
     const header = out.split('\n').find((l) => l.startsWith('DEFERRED-ROSTER '));
-    expect(facts(header)).toEqual({ size: '21', hits: '1', unsatisfied: '20' });
+    expect(facts(header)).toEqual({ size: '18', hits: '1', unsatisfied: '17' });
   });
 
   it('multiple bare sites of one planted name are counted per occurrence', () => {

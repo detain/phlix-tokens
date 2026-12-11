@@ -132,6 +132,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   skip-safe semantics, exit codes).
 
 ### Changed
+- (PLATE-12v, cross-repo gate currency at the v0.2.4 release boundary —
+  scripts/check-consumer-refs.mjs + scripts/check-pin-skew.mjs +
+  test/consumer-refs.test.mjs + test/pin-skew.test.mjs) The five suite reds
+  booked in the P12u3 register were transcription rot: the 2026-11-27
+  cross-repo rosters drifted against live trees. Rotated from measured reds
+  (per-test gates/P12v-<name>-{red,green}.log): the deferred-name roster
+  shrinks 21→18 entries (--color-destructive/--color-error-subtle/--color-fg
+  retired from consumers; --color-accent 4→3, --radius 2→1 occurrences), and
+  phlix-ui's pin moved #v0.2.1→#v0.2.3 — the S-tokens-16 tolerance is
+  CONSUMED (ui RESULT line EXACT). The green capture additionally exposed
+  phlix-mobile-client as a direct importer on #v0.2.3 (S-tokens-18 added the
+  pin; src/theme/serverTheme.ts imports resolveTheme) — REQUIRED_PIN grows to
+  ['phlix-ui','phlix-mobile-client'], the scratch fixtures re-key mobile to
+  carry a live pin, and the anti-vacuity arm gains mobile's own PIN-MISSING
+  teeth. Suite: 303/303 green (was 298/303).
 - (TOK-S12, README Naming laws → executable pins — naming-laws suite)
   phlix-tokens-006: the Naming section was prose-only — the grammar
   `--<family>[-<role>[-<variant>]]`, the 11 bare heads, the 27 first
