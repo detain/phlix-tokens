@@ -485,7 +485,10 @@ phlix-ui and phlix-mobile-client both lag the `v0.2.4` anchor under dated
 tolerances, and phlix-server still vendors the `v0.2.3` archive — the
 `src/css/colors.css` move in `v0.2.3..v0.2.4` books its re-pin duty
 (composer pair + `ColorsCssParityTest` sha/transcription/allowlist) in the
-server's own lane.
+server's own lane. Dated re-measure later on 2026-12-11 (S-ui-design-42):
+phlix-ui has since CONSUMED the anchor — it pins `#v0.2.4` — leaving
+phlix-mobile-client as the only npm consumer under a dated tolerance; the
+server paragraph above is unchanged.
 
 **Debt state and resolution (dated reading, 2026-11-27).** The latest
 published tag is `v0.2.3` — `git describe --tags --abbrev=0` answers it,

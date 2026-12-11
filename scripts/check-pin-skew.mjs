@@ -119,13 +119,13 @@ const REQUIRED_PIN = ['phlix-ui', 'phlix-mobile-client'];
 // their measured installed value. expires stays 2027-03-31 deliberately:
 // the boundary tests key on that pair and the date is the same quarter's
 // end either way — rotation of the VALUE, not extension of the DATE.
+//
+// Dated staircase, later 2026-12-11 (PLATE-12u42 / S-ui-design-42): the
+// phlix-ui lag is CONSUMED — ui adopted `#v0.2.4` with its scrim-token
+// step, so its dated entry leaves the tolerance roster here (a consumed
+// exemption must not print ACTIVE forever). phlix-mobile-client keeps its
+// `#v0.2.3` lag; the expiry is unchanged.
 export const EXPECTED_DIRECT = [
-  {
-    repo: 'phlix-ui',
-    accepted: 'v0.2.3',
-    expires: '2027-03-31',
-    reason: 'lagging — bump at next tokens tag after v0.2.4 (owner ritual)',
-  },
   {
     repo: 'phlix-mobile-client',
     accepted: 'v0.2.3',
