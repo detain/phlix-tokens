@@ -6,6 +6,41 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-11
+
+### Changed
+- (PLATE-12v, v0.2.4 release ritual — `package.json` + `package-lock.json`
+  version fields + README install-snippet rotation, LW-027 cut law) Version
+  bump 0.2.3 → 0.2.4 cuts the 48-commit bank recorded below: the
+  `--scrim`/`--scrim-blur` pair (PLATE-12u, un-gates S-ui-design-42), the
+  S-tokens-18 consumer contract work, the L-tokens-1210 npm-audit gate leg,
+  the S-tokens-13..24 doc/README waves, and the PLATE-12v cross-repo gate
+  currency commit. Honest artifact delta for the tag range v0.2.3 → v0.2.4
+  per the LW-028 wording law: `src/css/colors.css` MOVES in this range
+  (the scrim pair, ±31 lines) — the server `ColorsCssParityTest`
+  sha/transcription lineage is re-pin duty of the server's own lane and is
+  NOT rotated here; the JS/JSON artifacts move with the two new per-theme
+  tokens (canonical census 142 → 144), and the version fields stamp no bytes
+  into any `dist/` artifact (grep-verified zero version bytes in `dist/`).
+  The pin-skew roster re-arms at the cut: `phlix-ui` and
+  `phlix-mobile-client` lag `#v0.2.3` under dated tolerances
+  (`expires=2027-03-31`), both anchor oracles agree at `v0.2.4`, and the
+  full suite is green at the tagged tip.
+
+### Added
+- (PLATE-12u, overlay scrim tokens — `--scrim` + `--scrim-blur`, all three
+  themes, `9b70a4c` + anti-vacuity tests `e8f6d9a0`) S-ui-design-42's
+  dimming layer previously hand-rolled per-component scrims; the package
+  now owns a theme-tuned pair: Nocturne `rgba(0, 0, 0, 0.60)` (the de-facto
+  estate scrim ui hand-rolled pre-design-42), daylight `rgba(42, 32, 23,
+  0.45)` (warm-tinted — a flat black would crush the cream palette),
+  midnight `rgba(0, 0, 0, 0.70)` (heavier alpha to separate a floating
+  sheet on true-black OLED), with `--scrim-blur: 4px` uniform across themes
+  and kept a px scalar so consumers write `blur(var(--scrim-blur))`.
+  `e8f6d9a0` adds direct per-theme presence tests (anti-vacuity: a theme
+  losing either token convicts by name); canonical census steps 142 → 144
+  with the naming-law and reference pins rotated in the same commits.
+
 ### Added
 - (TOK-S18-refutation, roku contract-check branch resolved by absence —
   CHANGELOG.md record only, no artifact change) phlix-tokens-035 Low: the

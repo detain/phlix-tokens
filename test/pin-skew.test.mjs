@@ -48,16 +48,16 @@ const SIBLINGS_PRESENT = ['phlix-ui', 'phlix-tizen-client', 'phlix-windows-clien
   .every((r) => existsSync(join(ESTATE, r, 'package.json')));
 
 // Transcribed from the 2026-12-11 measured run (staircase: 2026-11-27
-// original, rotated at the v0.2.4 release boundary). phlix-ui has CONSUMED
-// its tolerance: the re-pin wave moved its manifest to
-// `github:detain/phlix-tokens#v0.2.3`, so on the current published anchor
-// (v0.2.3) the real tree reports pin=v0.2.3 status=EXACT — the entry prints
-// state=ACTIVE only because the EXACT branch marks it satisfied (the
-// anti-vacuity read in the script), and the stale accepted=v0.2.1 value is
-// re-pointed by the v0.2.4 ritual itself, not quietly kept. The lag roster
-// remains the debt ledger: it re-arms the day the tag moves ahead of pins.
+// original single-entry v0.2.1 lag; mid-day rotation recorded the CONSUMED
+// tolerance when the re-pin wave moved phlix-ui to #v0.2.3; post-ritual
+// rotation below). The v0.2.4 cut moved the anchor ahead of BOTH direct
+// importers' installed pins, so the debt ledger re-arms with two dated
+// entries at the measured live value #v0.2.3 — re-pointed by the ritual
+// itself, not quietly kept. expires stays 2027-03-31 (same quarter-end;
+// VALUE rotation, not DATE extension).
 const TOLERANCE_ROSTER = [
-  { repo: 'phlix-ui', accepted: 'v0.2.1', expires: '2027-03-31' },
+  { repo: 'phlix-ui', accepted: 'v0.2.3', expires: '2027-03-31' },
+  { repo: 'phlix-mobile-client', accepted: 'v0.2.3', expires: '2027-03-31' },
 ];
 
 function runGate(args) {
@@ -121,42 +121,42 @@ function scratchDualConsumer(root, repo, dep, dev) {
 }
 
 describe('pin-skew gate — real sibling trees', () => {
-  it.skipIf(!SIBLINGS_PRESENT)('anchors on the released v0.2.3 manifest version', () => {
-    const { code, out } = runGate(['--no-git', '--today', '2026-11-27']);
+  it.skipIf(!SIBLINGS_PRESENT)('anchors on the released v0.2.4 manifest version', () => {
+    const { code, out } = runGate(['--no-git', '--today', '2026-12-11']);
     expect(code).toBe(0);
     expect(facts(out.split('\n').find((l) => l.startsWith('ANCHOR ')))).toEqual({
-      'pkg-version': '0.2.3',
-      'expected-ref': 'v0.2.3',
+      'pkg-version': '0.2.4',
+      'expected-ref': 'v0.2.4',
     });
   });
 
-  it.skipIf(!SIBLINGS_PRESENT)('the git oracle agrees with the manifest anchor (tag v0.2.3 published)', () => {
-    const { code, out } = runGate(['--today', '2026-11-27']);
+  it.skipIf(!SIBLINGS_PRESENT)('the git oracle agrees with the manifest anchor (tag v0.2.4 published)', () => {
+    const { code, out } = runGate(['--today', '2026-12-11']);
     expect(code).toBe(0);
     const git = facts(out.split('\n').find((l) => l.startsWith('GIT ')));
-    expect(git['latest-tag']).toBe('v0.2.3');
-    expect(git['anchor']).toBe('v0.2.3');
+    expect(git['latest-tag']).toBe('v0.2.4');
+    expect(git['anchor']).toBe('v0.2.4');
     expect(git['divergence']).toBe('no');
     // master-commits-since-anchor is intentionally NOT pinned: every landed
     // step grows it, and the line is informational by design.
   });
 
-  it.skipIf(!SIBLINGS_PRESENT)('phlix-ui is the transcribed EXACT fact — as is phlix-mobile-client (S-tokens-18 direct importer); tizen/windows stay clean NO-DIRECT-PIN', () => {
+  it.skipIf(!SIBLINGS_PRESENT)('phlix-ui is the transcribed TOLERATED lag again (v0.2.4 cut live), with phlix-mobile-client co-importer; tizen/windows stay clean NO-DIRECT-PIN', () => {
     const { code, out } = runGate(['--no-git', '--today', '2026-12-11']);
     expect(code).toBe(0);
-    // Measured 2026-12-11: the re-pin wave moved phlix-ui to #v0.2.3 — the
-    // published anchor — so the lag this roster carried is CONSUMED and the
-    // RESULT line is the EXACT one (no expires field on EXACT lines). The
-    // same wave moved phlix-mobile-client onto #v0.2.3 (its src imports
-    // resolveTheme directly), which is why the no-pin roster shrank to the
-    // two bundle-transitive clients.
-    expect(resultLine(out, 'phlix-ui')).toMatchObject({ pin: 'v0.2.3', status: 'EXACT' });
-    expect(resultLine(out, 'phlix-mobile-client')).toMatchObject({ pin: 'v0.2.3', status: 'EXACT' });
+    // Post-ritual disk fact measured 2026-12-11: the v0.2.4 anchor moved
+    // ahead of both direct importers' installed #v0.2.3 pins, so the dated
+    // tolerance roster (ui since the original lag, mobile since it joined
+    // REQUIRED_PIN at the S-tokens-18 direct import) carries BOTH as
+    // TOLERATED with the published expiry — the shape the 2026-11-27
+    // transcription held for ui alone, rotated to the new measured value.
+    expect(resultLine(out, 'phlix-ui')).toMatchObject({ pin: 'v0.2.3', status: 'TOLERATED', expires: '2027-03-31' });
+    expect(resultLine(out, 'phlix-mobile-client')).toMatchObject({ pin: 'v0.2.3', status: 'TOLERATED', expires: '2027-03-31' });
     for (const repo of ['phlix-tizen-client', 'phlix-windows-client']) {
       expect(resultLine(out, repo)).toMatchObject({ pin: 'none', status: 'NO-DIRECT-PIN' });
     }
     expect(out.split('\n')).toContain('VERDICT PASS');
-    expect(summary(out)).toMatchObject({ exact: '2', tolerated: '0', 'no-pin': '2', skew: '0', 'missing-required': '0', 'skipped-repos': '0' });
+    expect(summary(out)).toMatchObject({ exact: '0', tolerated: '2', 'no-pin': '2', skew: '0', 'missing-required': '0', 'skipped-repos': '0' });
   });
 
   it.skipIf(!SIBLINGS_PRESENT)('the tolerance roster is transcribed EXACT and prints ACTIVE 1:1', () => {
@@ -168,22 +168,22 @@ describe('pin-skew gate — real sibling trees', () => {
     })).toEqual(TOLERANCE_ROSTER);
     expect(toleranceLines.every((l) => l.includes('state=ACTIVE'))).toBe(true);
     const header = facts(out.split('\n').find((l) => l.startsWith('TOLERANCES ')));
-    expect(header).toMatchObject({ size: '1', hits: '1', unsatisfied: '0' });
+    expect(header).toMatchObject({ size: '2', hits: '2', unsatisfied: '0' });
   });
 
-  it.skipIf(!SIBLINGS_PRESENT)('the real-calendar run honors the published anchor — the tolerance is CONSUMED (ui EXACT), re-derived from disk 2026-12-11', () => {
+  it.skipIf(!SIBLINGS_PRESENT)('the real-calendar run honors the published anchor — the v0.2.4 cut re-arms both dated tolerances (#v0.2.3 lag), re-derived from disk 2026-12-11', () => {
     const { code, out } = runGate(['--no-git']);
     expect(code).toBe(0);
     // The 2026-11-27 transcription pinned a calendar-honored TOLERATED lag;
-    // the disk fact on 2026-12-11 is a consumed tolerance: ui carries
-    // #v0.2.3 == the published anchor. Per this test's own law the roster was
-    // RE-DERIVED FROM DISK rather than date-extended. If a RESULT line ever
-    // prints status=TOLERATED again, a lag is live and the roster (here and
-    // in scripts/check-pin-skew.mjs) must be re-pointed deliberately — the
-    // v0.2.4 ritual is exactly that rotation.
-    expect(resultLine(out, 'phlix-ui')).toMatchObject({ pin: 'v0.2.3', status: 'EXACT' });
-    expect(resultLine(out, 'phlix-mobile-client')).toMatchObject({ pin: 'v0.2.3', status: 'EXACT' });
-    expect(out).not.toContain('status=TOLERATED');
+    // the mid-day 2026-12-11 reading was a consumed tolerance (ui EXACT);
+    // the v0.2.4 ritual moved the anchor ahead again, so today's disk fact
+    // is TWO calendar-honored TOLERATED lines at the roster's accepted
+    // value. Per this test's own law the transcription was RE-DERIVED FROM
+    // DISK rather than date-extended — any status outside
+    // {EXACT, TOLERATED, NO-DIRECT-PIN} here means an undated drift.
+    expect(resultLine(out, 'phlix-ui')).toMatchObject({ pin: 'v0.2.3', status: 'TOLERATED', expires: '2027-03-31' });
+    expect(resultLine(out, 'phlix-mobile-client')).toMatchObject({ pin: 'v0.2.3', status: 'TOLERATED', expires: '2027-03-31' });
+    expect(out).not.toContain('status=PIN-SKEW');
     expect(out).toContain('VERDICT PASS');
   });
 
@@ -223,10 +223,11 @@ describe('pin-skew gate — real sibling trees', () => {
     const { code, out } = runGate([]);
     expect(code).toBe(0);
     // 2026-12-11 rotation: the default-root run must read the REAL phlix-ui
-    // manifest — measured fact today is pin=v0.2.3 status=EXACT (the consumed
-    // tolerance), not the 2026-11-27 TOLERATED lag line.
-    expect(resultLine(out, 'phlix-ui')).toMatchObject({ pin: 'v0.2.3', status: 'EXACT' });
-    expect(resultLine(out, 'phlix-mobile-client')).toMatchObject({ pin: 'v0.2.3', status: 'EXACT' });
+    // and phlix-mobile-client manifests — measured fact at the v0.2.4 cut is
+    // pin=v0.2.3 status=TOLERATED for both (the re-armed dated lag), not the
+    // 2026-11-27 v0.2.1 line.
+    expect(resultLine(out, 'phlix-ui')).toMatchObject({ pin: 'v0.2.3', status: 'TOLERATED' });
+    expect(resultLine(out, 'phlix-mobile-client')).toMatchObject({ pin: 'v0.2.3', status: 'TOLERATED' });
     expect(out).toContain('VERDICT PASS');
   });
 
@@ -285,7 +286,7 @@ describe('pin-skew gate — scratch mechanics (mutation teeth)', () => {
   });
 
   it('the tolerated value passes up to AND INCLUDING its expiry day, convicts the day after', () => {
-    const root = fixture({ 'phlix-ui': 'github:detain/phlix-tokens#v0.2.1', 'phlix-tizen-client': 'none', 'phlix-windows-client': 'none', 'phlix-mobile-client': pinToAnchor });
+    const root = fixture({ 'phlix-ui': 'github:detain/phlix-tokens#v0.2.3', 'phlix-tizen-client': 'none', 'phlix-windows-client': 'none', 'phlix-mobile-client': pinToAnchor });
     const boundary = runGate(['--root', root, '--pkg', ANCHOR, '--no-git', '--today', '2027-03-31']);
     expect(boundary.code).toBe(0);
     expect(boundary.out).toContain('status=TOLERATED');
@@ -305,7 +306,7 @@ describe('pin-skew gate — scratch mechanics (mutation teeth)', () => {
     // behind a false-green. The effective pin must never be masked.
     const root = join(scratch, `run-${Math.random().toString(36).slice(2)}`);
     mkdirSync(root, { recursive: true });
-    scratchDualConsumer(root, 'phlix-ui', 'github:detain/phlix-tokens#v0.2.0', 'github:detain/phlix-tokens#v0.2.1');
+    scratchDualConsumer(root, 'phlix-ui', 'github:detain/phlix-tokens#v0.2.0', 'github:detain/phlix-tokens#v0.2.3');
     for (const repo of ['phlix-tizen-client', 'phlix-windows-client']) {
       scratchConsumer(root, repo, 'none');
     }
@@ -315,7 +316,7 @@ describe('pin-skew gate — scratch mechanics (mutation teeth)', () => {
     expect(resultLine(out, 'phlix-ui')).toMatchObject({
       pin: 'github:detain/phlix-tokens#v0.2.0',
       status: 'PIN-DUAL',
-      'dev-pin': 'github:detain/phlix-tokens#v0.2.1',
+      'dev-pin': 'github:detain/phlix-tokens#v0.2.3',
     });
     expect(out).toContain('npm installs dependencies');
     expect(summary(out)).toMatchObject({ skew: '1', tolerated: '0' });
@@ -325,7 +326,7 @@ describe('pin-skew gate — scratch mechanics (mutation teeth)', () => {
   it('byte-equal dual declarations proceed normally — PIN-DUAL measures divergence', () => {
     const root = join(scratch, `run-${Math.random().toString(36).slice(2)}`);
     mkdirSync(root, { recursive: true });
-    scratchDualConsumer(root, 'phlix-ui', 'github:detain/phlix-tokens#v0.2.1', 'github:detain/phlix-tokens#v0.2.1');
+    scratchDualConsumer(root, 'phlix-ui', 'github:detain/phlix-tokens#v0.2.3', 'github:detain/phlix-tokens#v0.2.3');
     for (const repo of ['phlix-tizen-client', 'phlix-windows-client']) {
       scratchConsumer(root, repo, 'none');
     }
@@ -333,7 +334,7 @@ describe('pin-skew gate — scratch mechanics (mutation teeth)', () => {
     const { code, out } = runGate(['--root', root, '--pkg', ANCHOR, '--no-git', '--today', '2026-11-27']);
     expect(code).toBe(0);
     expect(out).not.toContain('PIN-DUAL');
-    expect(resultLine(out, 'phlix-ui')).toMatchObject({ pin: 'v0.2.1', status: 'TOLERATED' });
+    expect(resultLine(out, 'phlix-ui')).toMatchObject({ pin: 'v0.2.3', status: 'TOLERATED' });
   });
 
   it('a regressed pin behind the tolerance convicts PIN-SKEW (tolerance ≠ free drift)', () => {
@@ -341,7 +342,7 @@ describe('pin-skew gate — scratch mechanics (mutation teeth)', () => {
     const { code, out } = runGate(['--root', root, '--pkg', ANCHOR, '--no-git', '--today', '2026-11-27']);
     expect(code).toBe(1);
     expect(resultLine(out, 'phlix-ui')).toMatchObject({ pin: 'v0.2.0', status: 'PIN-SKEW' });
-    expect(out).toContain('tolerated-value=v0.2.1');
+    expect(out).toContain('tolerated-value=v0.2.3');
     expect(out).toContain('VERDICT FAIL');
   });
 
@@ -401,7 +402,7 @@ describe('pin-skew gate — scratch mechanics (mutation teeth)', () => {
     // same skipIf-guarded shape as the real-tree pins.
     const probe = spawnSync('git', ['-C', REPO, 'tag', '--list', 'v*'], { encoding: 'utf8' });
     if (probe.error || probe.status !== 0 || !probe.stdout.split('\n').includes('v0.2.3')) return;
-    const root = fixture({ 'phlix-ui': 'github:detain/phlix-tokens#v0.2.1', 'phlix-tizen-client': 'none', 'phlix-windows-client': 'none', 'phlix-mobile-client': pinToAnchor });
+    const root = fixture({ 'phlix-ui': 'github:detain/phlix-tokens#v0.2.3', 'phlix-tizen-client': 'none', 'phlix-windows-client': 'none', 'phlix-mobile-client': pinToAnchor });
     const { code, out } = runGate(['--root', root, '--pkg', scratchPkg(root, '9.9.9'), '--today', '2026-11-27']);
     expect(code).toBe(1);
     expect(out).toContain('divergence=yes');

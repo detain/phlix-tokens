@@ -18,7 +18,10 @@ Across the estate, adoption is by mechanism:
 
 - **Direct consumers:** phlix-ui (imports `@phlix/tokens/style.css` and reads
   the `./css/*` text in tests — it does not import the JS/JSON maps; pins
-  `github:detain/phlix-tokens#v0.2.1`) and phlix-server
+  `github:detain/phlix-tokens#v0.2.3`) , phlix-mobile-client (imports the JS
+  map — `src/theme/serverTheme.ts` reads `resolveTheme`; joined the direct
+  roster at the S-tokens-18 re-pin wave; pins
+  `github:detain/phlix-tokens#v0.2.3`) and phlix-server
   (vendors the tag-pinned tarball; its `ColorsCssParityTest` byte-pins
   `src/css/colors.css`).
 - **Indirect, via the phlix-ui bundle:** the windows and tizen clients — their
@@ -51,7 +54,7 @@ zero drift between the CSS and JS/JSON forms shipped from here.
 ## Install
 
 ```sh
-npm i github:detain/phlix-tokens#v0.2.3
+npm i github:detain/phlix-tokens#v0.2.4
 ```
 
 Pin a tag: `phlix-tokens` is consumed by tag-pinned tarball across the estate.
@@ -63,7 +66,13 @@ The consumers' own manifests are the living pin truth — phlix-ui
 (`detain/phlix-tokens`); this README does not track them. One dated reading:
 as measured 2026-11-12, the server vendors the `v0.2.3` tag archive and
 byte-pins `src/css/colors.css`, while ui still pins `#v0.2.1` — the ui tag-pin
-bump is the last leg of the coordinated release order below.
+bump is the last leg of the coordinated release order below. Re-measured
+2026-12-11 (PLATE-12v): the S-tokens-18 wave moved ui to `#v0.2.3` (consumed
+that lag) and added the same direct pin to phlix-mobile-client; the `v0.2.4`
+cut now sits ahead of both under fresh dated tolerances, and phlix-server
+still vendors the `v0.2.3` archive — its re-pin (composer pair + parity sha)
+is a booked duty of the server's own lane, opened by the `colors.css` move in
+this range.
 
 ## Usage — web: CSS variables (custom properties)
 
@@ -469,6 +478,15 @@ four, enforcing direct-pin equality on the members that pin. This is the
 S-tokens-16/S-tokens-20-era cascade shape: package anchor first,
 byte-pinned PHP hosts next, the npm consumer last, other clients behind ui.
 
+Re-measured 2026-12-11 (PLATE-12v): mobile HAS migrated — it pins `#v0.2.3`
+directly and imports `resolveTheme` from src (S-tokens-18), joining the
+required-importer roster; tizen and windows remain transitive. At this cut,
+phlix-ui and phlix-mobile-client both lag the `v0.2.4` anchor under dated
+tolerances, and phlix-server still vendors the `v0.2.3` archive — the
+`src/css/colors.css` move in `v0.2.3..v0.2.4` books its re-pin duty
+(composer pair + `ColorsCssParityTest` sha/transcription/allowlist) in the
+server's own lane.
+
 **Debt state and resolution (dated reading, 2026-11-27).** The latest
 published tag is `v0.2.3` — `git describe --tags --abbrev=0` answers it,
 peel `cfae43fd` — and this repo's manifest matches at `0.2.3`, so the
@@ -488,6 +506,17 @@ CHANGELOG [Unreleased]). No tag here is forward-dated: `v0.2.3` is the live
 head of the tag list as of today, and the figures above are measurements,
 not promises — the consumers' manifests remain the pin truth, exactly as
 the Install section says.
+
+**Debt state and resolution (dated reading, 2026-12-11, the v0.2.4 cut).**
+The owner-authorized ritual landed: the bank folded into `[0.2.4]`, the
+published tag head moved to `v0.2.4`, and the manifest matches it — both
+anchor oracles agree at the cut. The lag roster re-armed rather than
+retired: `phlix-ui` and `phlix-mobile-client` both sit on `#v0.2.3` under
+dated tolerances (`accepted=v0.2.3 expires=2027-03-31`), which is the legal
+shape between rituals, not drift. `phlix-server` remains on the `v0.2.3`
+archive tarball; the `src/css/colors.css` move inside `v0.2.3..v0.2.4` makes
+its parity-sha re-pin a booked duty of the server's own lane. Figures are
+measurements at the cut; the consumers' manifests remain the pin truth.
 
 ## Releasing tokens — the cascade
 
@@ -617,9 +646,10 @@ whose manifest pins the sibling `@phlix/contracts`, not this package.
   published-tag-behind-anchor divergence counts toward skew. `--no-git`
   prints `GIT skipped=1`; an unreadable repo prints `GIT-UNKNOWN`.
 - **Dated tolerance, never an undated excuse.** Between owner tag rituals a
-  consumer may lawfully lag: `EXPECTED_DIRECT` carries
-  `phlix-ui accepted=v0.2.1 expires=2027-03-31` ("lagging — bump at next
-  tokens tag (owner ritual)"). A tolerated pin prints `TOLERATED` and passes
+  consumer may lawfully lag: `EXPECTED_DIRECT` carries (post-v0.2.4 roster,
+  re-measured 2026-12-11) `phlix-ui accepted=v0.2.3 expires=2027-03-31` and
+  `phlix-mobile-client accepted=v0.2.3 expires=2027-03-31` ("lagging — bump
+  at next tokens tag after v0.2.4 (owner ritual)"). A tolerated pin prints `TOLERATED` and passes
   until `expires`; the day after, the same pin prints `TOLERANCE-EXPIRED` and
   fails. Any pin behind the anchor that matches neither the anchor nor its
   repo's tolerated value fails as `PIN-SKEW` (or `UNKNOWN-FORM` for ranges
@@ -628,8 +658,9 @@ whose manifest pins the sibling `@phlix/contracts`, not this package.
   divergent values fails `PIN-DUAL` — npm installs `dependencies`, so the
   twin entry must never mask the effective pin (byte-equal duals pass).
 - **Honest skips, no vacuous greens.** Absent sibling repos print
-  `SKIP-SAFE` and count in `skipped-repos=`; if the skipped repo is the sole
-  required importer (`phlix-ui`) the run still fails with
+  `SKIP-SAFE` and count in `skipped-repos=`; if the skipped repo is a
+  required importer (`phlix-ui`; `phlix-mobile-client` since its
+  S-tokens-18 direct import) the run still fails with
   `missing-required=1` — a gate that verified nothing never reports clean.
   A present repo with a missing or malformed `package.json` is a `FAIL-REASON`.
 - **Non-npm anchors are disclosed, not verified here:** `phlix-server` pins

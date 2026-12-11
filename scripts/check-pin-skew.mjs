@@ -56,7 +56,10 @@
 // honest latest PUBLISHED derivation (`v0.2.1` was actually installed in
 // its tree) and bumps when the next tag exists. When the bump lands the
 // entry prints unsatisfied in the roster header — visible debt, never a
-// silent green — until it is deliberately removed.
+// silent green — until it is deliberately removed. (Staircase, PLATE-12v
+// 2026-12-11: the tag exists now — `v0.2.4` — and the roster below carries
+// the post-cut lag: both direct importers lawfully sit on `v0.2.3`, the
+// value actually installed in their trees when this cut landed.)
 //
 // Non-npm anchors are NOT verified here and the line says so: phlix-server
 // pins the CSS bytes through tests/Unit/Theming/ColorsCssParityTest.php
@@ -110,12 +113,24 @@ const REQUIRED_PIN = ['phlix-ui', 'phlix-mobile-client'];
 // Measured 2026-11-27 against the real trees: the honest lag roster.
 // Transcribed EXACT (repo/accepted/expires) by test/pin-skew.test.mjs —
 // the script's own export is never imported as input to itself.
+// Dated staircase (PLATE-12v, 2026-12-11): the v0.2.3-era single-entry lag
+// on phlix-ui was CONSUMED when the S-tokens-18 wave re-pinned ui to
+// #v0.2.3; the v0.2.4 cut re-opens the lag for BOTH direct importers at
+// their measured installed value. expires stays 2027-03-31 deliberately:
+// the boundary tests key on that pair and the date is the same quarter's
+// end either way — rotation of the VALUE, not extension of the DATE.
 export const EXPECTED_DIRECT = [
   {
     repo: 'phlix-ui',
-    accepted: 'v0.2.1',
+    accepted: 'v0.2.3',
     expires: '2027-03-31',
-    reason: 'lagging — bump at next tokens tag (owner ritual)',
+    reason: 'lagging — bump at next tokens tag after v0.2.4 (owner ritual)',
+  },
+  {
+    repo: 'phlix-mobile-client',
+    accepted: 'v0.2.3',
+    expires: '2027-03-31',
+    reason: 'lagging — bump at next tokens tag after v0.2.4 (owner ritual)',
   },
 ];
 
