@@ -18,10 +18,10 @@ Across the estate, adoption is by mechanism:
 
 - **Direct consumers:** phlix-ui (imports `@phlix/tokens/style.css` and reads
   the `./css/*` text in tests — it does not import the JS/JSON maps; pins
-  `github:detain/phlix-tokens#v0.2.3`) , phlix-mobile-client (imports the JS
+  `github:detain/phlix-tokens#v0.2.4`) , phlix-mobile-client (imports the JS
   map — `src/theme/serverTheme.ts` reads `resolveTheme`; joined the direct
   roster at the S-tokens-18 re-pin wave; pins
-  `github:detain/phlix-tokens#v0.2.3`) and phlix-server
+  `github:detain/phlix-tokens#v0.2.4`) and phlix-server
   (vendors the tag-pinned tarball; its `ColorsCssParityTest` byte-pins
   `src/css/colors.css`).
 - **Indirect, via the phlix-ui bundle:** the windows and tizen clients — their
