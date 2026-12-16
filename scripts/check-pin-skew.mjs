@@ -125,10 +125,20 @@ const REQUIRED_PIN = ['phlix-ui', 'phlix-mobile-client'];
 // step, so its dated entry leaves the tolerance roster here (a consumed
 // exemption must not print ACTIVE forever). phlix-mobile-client keeps its
 // `#v0.2.3` lag; the expiry is unchanged.
+//
+// Dated staircase, 2026-12-16 (dep-wave-1216): the phlix-mobile-client
+// `#v0.2.3` lag is CONSUMED too — the mobile wave re-pinned to `#v0.2.4`
+// (mobile e4978f5 atop 24fa7f44), so both direct importers now sit EXACT
+// at the anchor. Rather than delete the roster's sole member (PLATE-12v
+// rotation law: rotate the VALUE, keep the DATE; the boundary tests key on
+// this pair), the tolerance re-points to the measured installed `#v0.2.4`
+// and guards the lag under the NEXT tag: when the anchor moves past
+// v0.2.4, mobile's `#v0.2.4` is the dated-tolerated value until the
+// owner-ritual bump or the expiry. expires stays 2027-03-31.
 export const EXPECTED_DIRECT = [
   {
     repo: 'phlix-mobile-client',
-    accepted: 'v0.2.3',
+    accepted: 'v0.2.4',
     expires: '2027-03-31',
     reason: 'lagging — bump at next tokens tag after v0.2.4 (owner ritual)',
   },
