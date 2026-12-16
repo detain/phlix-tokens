@@ -285,6 +285,10 @@ describe('the 2026-12-10 lock-only cure stands in the lock', () => {
   // cross-spawn node below 7.1.x (patched floor for the trio) or a hoisted
   // minimatch inside the 11.0.6–11.0.9 advisory window. Transitive floors,
   // not latest-is-good piety — re-derive only from a measured re-cure.
+  // Dated staircase (2026-12-16): the 'updated libs' carrier commit moved
+  // the lock's minimatch 11.0.12 -> 11.0.13 (still inside the ^11.0.8
+  // override, still above the advisory ceiling); the pin below rotated
+  // from that measured red, same discipline as the founding cure.
   const lock = JSON.parse(readFileSync(join(REPO, 'package-lock.json'), 'utf8'));
 
   it('holds cross-spawn at 7.1.2 — above the <7.1.0 and <7.1.1 patched thresholds', () => {
@@ -293,10 +297,10 @@ describe('the 2026-12-10 lock-only cure stands in the lock', () => {
     expect(cs.resolved).toContain('cross-spawn-7.1.2.tgz');
   });
 
-  it('holds minimatch at 11.0.12 — above the <=11.0.9 advisory ceiling', () => {
+  it('holds minimatch at 11.0.13 — above the <=11.0.9 advisory ceiling', () => {
     const mm = lock.packages['node_modules/minimatch'];
-    expect(mm.version).toBe('11.0.12');
-    expect(mm.resolved).toContain('minimatch-11.0.12.tgz');
+    expect(mm.version).toBe('11.0.13');
+    expect(mm.resolved).toContain('minimatch-11.0.13.tgz');
   });
 
   it('keeps both nodes dev-only — the estate posture the cure preserved', () => {
