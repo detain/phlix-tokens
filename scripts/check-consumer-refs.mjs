@@ -30,16 +30,26 @@
 // phlix-tokens-003 after the S-tokens-13 alias landings: each name rides its
 // own consumer-side follow-up row (plan soft-order note: "file follow-up
 // rows per name") and the roster itself is re-measured on disk — first
-// transcribed 2026-11-27, rotated 2026-12-11 (see the staircase note at the
-// const).
+// transcribed 2026-11-27, rotated 2026-12-11, dated 2026-12-23 (S-tokens-005:
+// every entry carries a dated expiry, like the check-pin-skew tolerances —
+// see the staircase note at the const).
 // Names outside this roster that resolve nowhere are NEW VIOLATIONS and
-// fail the gate; the roster itself is pinned EXACT (names and occurrence
-// counts) by test/consumer-refs.test.mjs, so a consumer fix, a fix-forward
-// re-bless, or fresh drift all redden there — the roster can never quietly
-// rot stale.
+// fail the gate; the roster itself is pinned EXACT (names, occurrence
+// counts and expiries) by test/consumer-refs.test.mjs, so a consumer fix, a
+// fix-forward re-bless, or fresh drift all redden there — the roster can
+// never quietly rot stale.
+// `expires` is the LAST day the deferred use is honored (equality with
+// --today passes; the day after convicts DEFERRED-EXPIRED and fails the
+// gate): overdue debt is paid consumer-side or re-dated DELIBERATELY, never
+// extended by silence. An entry nobody hits any more is not convicted here
+// (the debt is paid) — the EXACT 1:1 test pin forces its same-commit
+// rotation, mirroring how check-pin-skew only convicts CONSUMED-and-expired
+// tolerances.
 //
 // Usage: node scripts/check-consumer-refs.mjs [--root DIR] [--tokens FILE]
-// Exit codes: 0 no new violations, 1 new violation(s), 2 usage/config error.
+//        [--today YYYY-MM-DD]
+// Exit codes: 0 no new violations and no expired deferrals,
+// 1 new violation(s) or expired deferral(s), 2 usage/config error.
 
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
@@ -59,25 +69,35 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 // reports --color-accent at 3 uses (was 4) and --radius at 1 (was 2); each
 // remaining name re-verified count-for-count against the live gate output.
 // The roster is the debt ledger and shrinks exactly when the debt is paid.
+// Dated staircase, 2026-12-23 (S-tokens-005, finding tokens-003): every
+// entry gains a dated expiry, the same shape the check-pin-skew tolerances
+// carry — 2027-03-31 (quarter end, the pin-skew precedent) is the LAST day
+// each deferred use is honored; the day after, a still-hit entry prints
+// DEFERRED-EXPIRED and the gate FAILS until the consumer-side row lands or
+// the date is re-set deliberately. The 11 --transition-* sites
+// (--transition-fast 9 + --transition-normal 2) ride a consumer-side
+// phlix-ui ticket: prefer composition from the canonical --dur-fast/--ease-*
+// scales over minting new names — this package ships no replacement and the
+// roster is not a name-minting channel.
 export const EXPECTED_DEFERRED = [
-  ['--accent-alpha', 1],
-  ['--bg-secondary', 1],
-  ['--bg-tertiary', 1],
-  ['--color-accent', 3],
-  ['--color-accent-contrast', 1],
-  ['--color-info-subtle', 1],
-  ['--color-success-subtle', 1],
-  ['--color-warning-subtle', 1],
-  ['--green-11', 1],
-  ['--green-5', 1],
-  ['--primary', 3],
-  ['--primary-alpha', 1],
-  ['--radius', 1],
-  ['--red-11', 1],
-  ['--space-7', 2],
-  ['--text-tertiary', 2],
-  ['--transition-fast', 9],
-  ['--transition-normal', 2],
+  ['--accent-alpha', 1, '2027-03-31'],
+  ['--bg-secondary', 1, '2027-03-31'],
+  ['--bg-tertiary', 1, '2027-03-31'],
+  ['--color-accent', 3, '2027-03-31'],
+  ['--color-accent-contrast', 1, '2027-03-31'],
+  ['--color-info-subtle', 1, '2027-03-31'],
+  ['--color-success-subtle', 1, '2027-03-31'],
+  ['--color-warning-subtle', 1, '2027-03-31'],
+  ['--green-11', 1, '2027-03-31'],
+  ['--green-5', 1, '2027-03-31'],
+  ['--primary', 3, '2027-03-31'],
+  ['--primary-alpha', 1, '2027-03-31'],
+  ['--radius', 1, '2027-03-31'],
+  ['--red-11', 1, '2027-03-31'],
+  ['--space-7', 2, '2027-03-31'],
+  ['--text-tertiary', 2, '2027-03-31'],
+  ['--transition-fast', 9, '2027-03-31'],
+  ['--transition-normal', 2, '2027-03-31'],
 ];
 
 const CONSUMERS = ['phlix-ui', 'phlix-tizen-client', 'phlix-console-client'];
@@ -90,6 +110,8 @@ const SCAN_EXTENSIONS = new Set([
 
 // One pass, three sanctioned definition shapes; a trailing COMMA is not a
 // definition (a JS array of token names for a tripwire is not a stylesheet).
+const TODAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 const USE_RE = /var\(\s*(--[A-Za-z0-9_-]+)\s*\)/g;
 const DEF_RE =
   /(?:^|[\s;{}(,])--([A-Za-z0-9_-]+)\s*:|['"`]--([A-Za-z0-9_-]+)['"`]\s*:|setProperty\(\s*['"`]--([A-Za-z0-9_-]+)['"`]/g;
@@ -169,10 +191,11 @@ export function scanConsumer(srcDir) {
 let canonicalSet = new Set();
 
 function parseArgv(argv) {
-  const opts = { root: join(REPO, '..'), tokens: join(REPO, 'dist', 'tokens.json') };
+  const opts = { root: join(REPO, '..'), tokens: join(REPO, 'dist', 'tokens.json'), today: null };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--root') opts.root = resolve(argv[(i += 1)] ?? '');
     else if (argv[i] === '--tokens') opts.tokens = resolve(argv[(i += 1)] ?? '');
+    else if (argv[i] === '--today') opts.today = argv[(i += 1)] ?? '';
     else {
       process.stderr.write(`usage error: unknown argument ${argv[i]}\n`);
       process.exit(2);
@@ -187,6 +210,11 @@ export function main(argv = process.argv.slice(2)) {
     process.stderr.write(`usage error: --root does not exist: ${opts.root}\n`);
     return 2;
   }
+  if (opts.today !== null && !TODAY_RE.test(opts.today)) {
+    process.stderr.write(`usage error: --today must be YYYY-MM-DD, got: ${opts.today}\n`);
+    return 2;
+  }
+  const today = opts.today ?? new Date().toISOString().slice(0, 10);
   let tokensJson;
   try {
     tokensJson = JSON.parse(readFileSync(opts.tokens, 'utf8'));
@@ -195,14 +223,15 @@ export function main(argv = process.argv.slice(2)) {
     return 2;
   }
   canonicalSet = canonicalNamesFrom(tokensJson);
-  const deferred = new Map(EXPECTED_DEFERRED);
+  const deferred = new Map(EXPECTED_DEFERRED.map(([name, , expires]) => [name, expires]));
 
   const lines = [];
   lines.push('consumer-reference gate — no-fallback var(--x) in ui/tizen/console must resolve');
-  lines.push(`root=${opts.root.split(sep).slice(-2).join(sep)} canonical-token-names=${canonicalSet.size}`);
+  lines.push(`root=${opts.root.split(sep).slice(-2).join(sep)} canonical-token-names=${canonicalSet.size} today=${today}`);
 
   let newViolations = 0;
   let deferredHits = 0;
+  let expiredHits = 0;
   let skipped = 0;
   const rosterHits = new Map();
   const violatorDetail = [];
@@ -234,18 +263,34 @@ export function main(argv = process.argv.slice(2)) {
     );
   }
 
-  lines.push(`DEFERRED-ROSTER size=${EXPECTED_DEFERRED.length} hits=${deferredHits} unsatisfied=${EXPECTED_DEFERRED.length - deferredHits}`);
+  // Roster lines are built BEFORE the header: the header's expired= count
+  // must be final when it prints, never a stale zero (pin-skew keeps its
+  // convictions ahead of its TOLERANCES line for the same reason).
+  const rosterLines = [];
   for (const name of [...rosterHits.keys()].sort()) {
-    lines.push(`DEFERRED ${name} uses=${rosterHits.get(name)}`);
+    const expires = deferred.get(name);
+    if (today > expires) {
+      expiredHits += 1;
+      rosterLines.push(
+        `DEFERRED-EXPIRED ${name} uses=${rosterHits.get(name)} expires=${expires} today=${today} — ` +
+        'the dated grace on this roster entry is over: pay the consumer-side row or re-date the expiry DELIBERATELY; ' +
+        'silent rot is what this gate exists to kill',
+      );
+    } else {
+      rosterLines.push(`DEFERRED ${name} uses=${rosterHits.get(name)} expires=${expires}`);
+    }
   }
+  lines.push(`DEFERRED-ROSTER size=${EXPECTED_DEFERRED.length} hits=${deferredHits} unsatisfied=${EXPECTED_DEFERRED.length - deferredHits} expired=${expiredHits}`);
+  lines.push(...rosterLines);
   for (const v of violatorDetail.sort((a, b) => (a.repo + a.name).localeCompare(b.repo + b.name))) {
     lines.push(`NEW-VIOLATION ${v.repo} ${v.name} uses=${v.count}`);
   }
-  lines.push(`SUMMARY new-violations=${newViolations} deferred-hits=${deferredHits} skipped-repos=${skipped}`);
-  const verdict = newViolations === 0 ? 'PASS' : 'FAIL';
+  lines.push(`SUMMARY new-violations=${newViolations} deferred-hits=${deferredHits} expired=${expiredHits} skipped-repos=${skipped}`);
+  const failures = newViolations + expiredHits;
+  const verdict = failures === 0 ? 'PASS' : 'FAIL';
   lines.push(`VERDICT ${verdict}`);
   process.stdout.write(lines.join('\n') + '\n');
-  return newViolations === 0 ? 0 : 1;
+  return failures === 0 ? 0 : 1;
 }
 
 // Runs on load, CLI-style — the scripts/ family convention (see

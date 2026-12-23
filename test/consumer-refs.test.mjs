@@ -27,6 +27,10 @@
 // (CSS declaration, quoted inline-style key, setProperty) must subtract; a
 // rostered deferred name passes; absent repos produce loud SKIP-SAFE lines,
 // never a silent green; a missing tokens file is a usage error (exit 2).
+// Every roster entry is DATED (S-tokens-005, the check-pin-skew shape):
+// the expiry shape is pinned from the script source, and the boundary teeth
+// (red-first, kept) prove a hit entry passes up to AND INCLUDING its expiry
+// day and convicts DEFERRED-EXPIRED the day after.
 //
 // On a bare clone without the sibling repos the real-tree pins self-skip
 // (estate cross-repo-guard convention, like contracts' verify:cites and
@@ -34,7 +38,7 @@
 
 import { describe, it, expect, afterAll } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,25 +61,30 @@ const SIBLINGS_PRESENT = SIBLING_SRCS.every(existsSync);
 // rotation (measured reds at the v0.2.4 release boundary) retired
 // --color-destructive, --color-error-subtle and --color-fg entirely and
 // re-counted --color-accent 4→3 and --radius 2→1 from the live gate.
+// Dated staircase, 2026-12-23 (S-tokens-005): every entry carries a dated
+// expiry — the LAST day the deferred use is honored, the check-pin-skew
+// tolerance shape; the day after, a still-hit entry convicts
+// DEFERRED-EXPIRED and the gate fails. 2027-03-31 (quarter end, same date
+// the pin-skew roster deliberately holds) is the consumer-side debt clock.
 const DEFERRED_ROSTER = [
-  ['--accent-alpha', 1],
-  ['--bg-secondary', 1],
-  ['--bg-tertiary', 1],
-  ['--color-accent', 3],
-  ['--color-accent-contrast', 1],
-  ['--color-info-subtle', 1],
-  ['--color-success-subtle', 1],
-  ['--color-warning-subtle', 1],
-  ['--green-11', 1],
-  ['--green-5', 1],
-  ['--primary', 3],
-  ['--primary-alpha', 1],
-  ['--radius', 1],
-  ['--red-11', 1],
-  ['--space-7', 2],
-  ['--text-tertiary', 2],
-  ['--transition-fast', 9],
-  ['--transition-normal', 2],
+  ['--accent-alpha', 1, '2027-03-31'],
+  ['--bg-secondary', 1, '2027-03-31'],
+  ['--bg-tertiary', 1, '2027-03-31'],
+  ['--color-accent', 3, '2027-03-31'],
+  ['--color-accent-contrast', 1, '2027-03-31'],
+  ['--color-info-subtle', 1, '2027-03-31'],
+  ['--color-success-subtle', 1, '2027-03-31'],
+  ['--color-warning-subtle', 1, '2027-03-31'],
+  ['--green-11', 1, '2027-03-31'],
+  ['--green-5', 1, '2027-03-31'],
+  ['--primary', 3, '2027-03-31'],
+  ['--primary-alpha', 1, '2027-03-31'],
+  ['--radius', 1, '2027-03-31'],
+  ['--red-11', 1, '2027-03-31'],
+  ['--space-7', 2, '2027-03-31'],
+  ['--text-tertiary', 2, '2027-03-31'],
+  ['--transition-fast', 9, '2027-03-31'],
+  ['--transition-normal', 2, '2027-03-31'],
 ];
 
 // undefined/deferred/new per consumer, measured at the same time (the same
@@ -87,8 +96,8 @@ const REAL_FACTS = {
   'phlix-console-client': { undefined: '0', deferred: '0', new: '0' },
 };
 
-function runGate(args) {
-  const r = spawnSync('node', [GATE, ...args], { encoding: 'utf8' });
+function runGate(args, gate = GATE) {
+  const r = spawnSync('node', [gate, ...args], { encoding: 'utf8' });
   if (r.error) throw r.error;
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
@@ -113,8 +122,8 @@ function deferredLines(out) {
     .split('\n')
     .filter((l) => l.startsWith('DEFERRED --'))
     .map((l) => {
-      const [, name, uses] = l.split(/\s+/);
-      return [name, Number(uses.split('=')[1])];
+      const [, name, uses, expires] = l.split(/\s+/);
+      return [name, Number(uses.split('=')[1]), expires.split('=')[1]];
     });
 }
 
@@ -136,7 +145,7 @@ describe('consumer-reference gate — real sibling trees', () => {
     }
   });
 
-  it.skipIf(!SIBLINGS_PRESENT)('prints the grandfathered roster 1:1 — names AND occurrence counts', () => {
+  it.skipIf(!SIBLINGS_PRESENT)('prints the grandfathered roster 1:1 — names, occurrence counts AND expiries', () => {
     const { out } = runGate([]);
     expect(deferredLines(out)).toEqual(DEFERRED_ROSTER);
     const header = out
@@ -146,8 +155,34 @@ describe('consumer-reference gate — real sibling trees', () => {
       size: String(DEFERRED_ROSTER.length),
       hits: String(DEFERRED_ROSTER.length),
       unsatisfied: '0',
+      expired: '0',
     });
     expect(out.split('\n')).toContain('VERDICT PASS');
+  });
+
+  it('expiry-shape pin: every EXPECTED_DEFERRED entry carries an ISO expiry (S-tokens-005)', () => {
+    // Textual pin on the script source — the file runs main() on load by
+    // the scripts/ family convention, so its export is never imported.
+    const src = readFileSync(GATE, 'utf8');
+    const start = src.indexOf('export const EXPECTED_DEFERRED = [');
+    expect(start).toBeGreaterThan(-1);
+    const roster = src.slice(start, src.indexOf('];', start));
+    const entries = roster.match(/\['--[A-Za-z0-9-]+', \d+, '\d{4}-\d{2}-\d{2}'\]/g) ?? [];
+    expect(entries.length).toBe(18);
+    // Every entry's expiry is a real calendar date, not just a shape.
+    for (const entry of entries) {
+      const expires = /'(\d{4}-\d{2}-\d{2})'\]$/.exec(entry)[1];
+      const d = new Date(expires + 'T00:00:00Z');
+      expect(Number.isNaN(d.getTime()), entry).toBe(false);
+      expect(d.toISOString().slice(0, 10), entry).toBe(expires);
+    }
+    // The transcription above is triples too — a 2-tuple sneaking back in
+    // would pass the gate run but fail here.
+    for (const [name, uses, expires] of DEFERRED_ROSTER) {
+      expect(/^--[A-Za-z0-9-]+$/.test(name), name).toBe(true);
+      expect(Number.isInteger(uses) && uses > 0, name).toBe(true);
+      expect(/^\d{4}-\d{2}-\d{2}$/.test(expires), name).toBe(true);
+    }
   });
 
   it.skipIf(!SIBLINGS_PRESENT)('has zero NEW-VIOLATION lines (tizen and console are clean)', () => {
@@ -213,13 +248,52 @@ describe('consumer-reference gate — scratch mechanics (mutation teeth)', () =>
   });
 
   it('counts a rostered deferred name as DEFERRED, not as a new violation', () => {
-    writeFileSync(probe, '<style>.x { transition: color var(--transition-fast); }</style>\n');
+    writeFileSync(probe, '<style>.x { transition: color var(--transition-fast); }</style>');
     const { code, out } = runGate(['--root', scratch]);
     expect(code).toBe(0);
-    expect(deferredLines(out)).toEqual([['--transition-fast', 1]]);
+    expect(deferredLines(out)).toEqual([['--transition-fast', 1, '2027-03-31']]);
     expect(resultLine(out, 'phlix-ui')).toMatchObject({ undefined: '1', deferred: '1', new: '0' });
     const header = out.split('\n').find((l) => l.startsWith('DEFERRED-ROSTER '));
-    expect(facts(header)).toEqual({ size: '18', hits: '1', unsatisfied: '17' });
+    expect(facts(header)).toEqual({ size: '18', hits: '1', unsatisfied: '17', expired: '0' });
+  });
+
+  it('a hit roster entry passes up to AND INCLUDING its expiry day, convicts the day after', () => {
+    // Red-first teeth (S-tokens-005): the gate must fail LOUD the day any
+    // entry's expiry passes — same boundary law as check-pin-skew.
+    // Scratch copy of the script with ONE entry re-pointed at a planted
+    // name (the real repos stay read-only to this lane; --tokens keeps the
+    // real canonical set since the copy lives outside the repo).
+    const src = readFileSync(GATE, 'utf8');
+    const mutated = src.replace("['--transition-fast', 9, '2027-03-31'],", "['--s14-expiring', 1, '2027-03-31'],");
+    expect(mutated).not.toBe(src);
+    const scratchGate = join(scratch, 'gate-expiry.mjs');
+    writeFileSync(scratchGate, mutated);
+    writeFileSync(probe, '<style>.x { color: var(--s14-expiring); }</style>');
+    const tokens = join(REPO, 'dist', 'tokens.json');
+
+    const onExpiry = runGate(['--root', scratch, '--tokens', tokens, '--today', '2027-03-31'], scratchGate);
+    expect(onExpiry.code).toBe(0);
+    expect(deferredLines(onExpiry.out)).toEqual([['--s14-expiring', 1, '2027-03-31']]);
+    expect(onExpiry.out.split('\n')).toContain('VERDICT PASS');
+
+    const dayAfter = runGate(['--root', scratch, '--tokens', tokens, '--today', '2027-04-01'], scratchGate);
+    expect(dayAfter.code).toBe(1);
+    expect(
+      dayAfter.out
+        .split('\n')
+        .some((l) => l.startsWith('DEFERRED-EXPIRED --s14-expiring uses=1 expires=2027-03-31 today=2027-04-01')),
+    ).toBe(true);
+    expect(facts(dayAfter.out.split('\n').find((l) => l.startsWith('DEFERRED-ROSTER ')))).toEqual({
+      size: '18', hits: '1', unsatisfied: '17', expired: '1',
+    });
+    expect(facts(dayAfter.out.split('\n').find((l) => l.startsWith('SUMMARY ')))['expired']).toBe('1');
+    expect(dayAfter.out.split('\n')).toContain('VERDICT FAIL');
+  });
+
+  it('rejects a malformed --today LOUD (usage error, exit 2)', () => {
+    const { code, err } = runGate(['--today', '03-31-2027']);
+    expect(code).toBe(2);
+    expect(err).toContain('--today must be YYYY-MM-DD');
   });
 
   it('multiple bare sites of one planted name are counted per occurrence', () => {
