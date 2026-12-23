@@ -605,9 +605,10 @@ definitions (CSS declarations, quoted style keys, `setProperty`), and
 resolves the remainder against the 144 canonical names in
 `dist/tokens.json`.
 
-- **Grandfathered roster.** 21 names measured dead in `phlix-ui` on
-  2026-11-27 (e.g. `--transition-fast`, `--color-fg`, `--space-7`) ride
-  consumer-side follow-up rows; the gate lists them as `DEFERRED` and
+- **Grandfathered roster.** 18 names measured dead across `phlix-ui`,
+  `phlix-tizen-client` and `phlix-console-client` on 2026-12-11 (e.g.
+  `--transition-fast`, `--primary`, `--space-7`) ride consumer-side
+  follow-up rows; the gate lists them as `DEFERRED` and
   passes. The roster is pinned EXACT — names and occurrence counts — by
   `test/consumer-refs.test.mjs` against the real trees, so a consumer fix
   landing, fresh drift, or a roster that quietly rots stale all redden the
@@ -650,9 +651,11 @@ whose manifest pins the sibling `@phlix/contracts`, not this package.
   prints `GIT skipped=1`; an unreadable repo prints `GIT-UNKNOWN`.
 - **Dated tolerance, never an undated excuse.** Between owner tag rituals a
   consumer may lawfully lag: `EXPECTED_DIRECT` carries (post-v0.2.4 roster,
-  re-measured 2026-12-11) `phlix-ui accepted=v0.2.3 expires=2027-03-31` and
-  `phlix-mobile-client accepted=v0.2.3 expires=2027-03-31` ("lagging — bump
-  at next tokens tag after v0.2.4 (owner ritual)"). A tolerated pin prints `TOLERATED` and passes
+  re-measured 2026-12-16) one entry —
+  `phlix-mobile-client accepted=v0.2.4 expires=2027-03-31` ("lagging — bump
+  at next tokens tag after v0.2.4 (owner ritual)") — the dep-wave-1216
+  staircase consumed the `phlix-ui` lag and re-pointed mobile's tolerance at
+  its measured `#v0.2.4` pin. A tolerated pin prints `TOLERATED` and passes
   until `expires`; the day after, the same pin prints `TOLERANCE-EXPIRED` and
   fails. Any pin behind the anchor that matches neither the anchor nor its
   repo's tolerated value fails as `PIN-SKEW` (or `UNKNOWN-FORM` for ranges
