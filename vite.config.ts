@@ -19,11 +19,11 @@ export default defineConfig({
     },
     sourcemap: true,
   },
-  resolve: {
-    alias: {
-      '@': resolve(import.meta.dirname, 'src'),
-    },
-  },
+  // No `resolve.alias` here on purpose: the former `'@' → src` alias was
+  // unused (zero `'@/'` imports in src/ and test/) and only invited drift —
+  // vite would have accepted `@/` imports while tsc typecheck reddened them
+  // (tokens-024). Re-add it together with a matching tsconfig `paths` entry
+  // if an entry point ever needs one.
   test: {
     globals: true,
     environment: 'node',
