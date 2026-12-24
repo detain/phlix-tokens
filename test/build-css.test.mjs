@@ -6,8 +6,9 @@
 //
 // The script resolves its SRC/DIST paths relative to its own __dirname, so a
 // run writes into the repo layout beside the copy that executes. [S-tokens-10]
-// this suite installs a byte-identical copy of the shipped script into a
-// throwaway os.tmpdir() fixture mirroring that layout (src/css/ +
+// this suite installs a byte-identical copy of the shipped script (plus the
+// scripts/lib/tokens.mjs it imports NON_TOKEN_CSS from) into a throwaway
+// os.tmpdir() fixture mirroring that layout (src/css/ +
 // src/tokens.generated.json copied verbatim from the live tree) and spawns THE
 // COPY: the real repo's dist/ is never written to. The old shape ran the real
 // path against the real tree and patched the damage back with a best-effort
@@ -36,6 +37,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -82,19 +84,35 @@ const DIST_MTIME_BEFORE = distMtimeFingerprint();
 
 // --- The tmpdir repo fixture: real script copy, verbatim src/ inputs. ------
 
-const FIXTURE = mkdtempSync(join(tmpdir(), 'phlix-tokens-build-css-'));
-const FIXTURE_SCRIPT = join(FIXTURE, 'scripts', 'build-css.mjs');
-const FIXTURE_DIST = join(FIXTURE, 'dist');
-mkdirSync(join(FIXTURE, 'scripts'), { recursive: true });
-mkdirSync(join(FIXTURE, 'src', 'css'), { recursive: true });
-copyFileSync(BUILD_CSS_SCRIPT, FIXTURE_SCRIPT);
-for (const f of readdirSync(SRC_CSS)) {
-  copyFileSync(join(SRC_CSS, f), join(FIXTURE, 'src', 'css', f));
+/**
+ * A throwaway os.tmpdir() repo mirroring the script's own layout: the shipped
+ * scripts/build-css.mjs + scripts/lib/tokens.mjs (S-tokens-008 made the
+ * builder import NON_TOKEN_CSS from it) and verbatim src/ inputs from the
+ * live tree. `mutate`, when given, runs against the fresh copy before any
+ * spawn — that is how the guard tests plant a defect without ever touching
+ * the real repo.
+ */
+function makeFixtureRepo(mutate) {
+  const dir = mkdtempSync(join(tmpdir(), 'phlix-tokens-build-css-'));
+  mkdirSync(join(dir, 'scripts', 'lib'), { recursive: true });
+  mkdirSync(join(dir, 'src', 'css'), { recursive: true });
+  copyFileSync(BUILD_CSS_SCRIPT, join(dir, 'scripts', 'build-css.mjs'));
+  copyFileSync(join(REPO, 'scripts', 'lib', 'tokens.mjs'), join(dir, 'scripts', 'lib', 'tokens.mjs'));
+  for (const f of readdirSync(SRC_CSS)) {
+    copyFileSync(join(SRC_CSS, f), join(dir, 'src', 'css', f));
+  }
+  copyFileSync(join(SRC, 'tokens.generated.json'), join(dir, 'src', 'tokens.generated.json'));
+  if (mutate) mutate(dir);
+  return dir;
 }
-copyFileSync(join(SRC, 'tokens.generated.json'), join(FIXTURE, 'src', 'tokens.generated.json'));
 
-function runFixtureBuild() {
-  return spawnSync(process.execPath, [FIXTURE_SCRIPT], { encoding: 'utf8' });
+const FIXTURE = makeFixtureRepo();
+const FIXTURE_DIST = join(FIXTURE, 'dist');
+
+function runFixtureBuild(fixtureDir = FIXTURE) {
+  return spawnSync(process.execPath, [join(fixtureDir, 'scripts', 'build-css.mjs')], {
+    encoding: 'utf8',
+  });
 }
 
 afterAll(() => {
@@ -158,7 +176,8 @@ describe('build-css CLI (fixture run — the real dist/ is never a target)', () 
   });
 
   it('never mutates the real dist/ — content and mtime fingerprints hold', () => {
-    // Five fixture builds run in this file; one more here, then the proof.
+    // Five fixture builds run in the CLI suite above; one more here, then the
+    // proof. (The guard suite below spawns only private fixture repos.)
     // The fixture-output guard keeps the isolation assertion from passing
     // vacuously if the spawn ever stops doing real work.
     const r = runFixtureBuild();
@@ -166,5 +185,68 @@ describe('build-css CLI (fixture run — the real dist/ is never a target)', () 
     expect(existsSync(join(FIXTURE_DIST, 'style.css'))).toBe(true);
     expect(distContentFingerprint()).toBe(DIST_CONTENT_BEFORE);
     expect(distMtimeFingerprint()).toBe(DIST_MTIME_BEFORE);
+  });
+});
+
+// The two fail-loud guards S-tokens-008 added to the builder (findings
+// phlix-tokens-013 and phlix-tokens-030). Each test plants its defect into a
+// private fixture repo and spawns the copied script there — the real tree is
+// never the target, same isolation law as the suite above.
+describe('build-css fail-loud guards (S-tokens-008)', () => {
+  it('fails loud when a src/css file is missing from index.css\'s @import set', () => {
+    // phlix-tokens-013: borders2.css without an index.css import would ship
+    // in dist/css/ and the token maps while being silently absent from the
+    // self-contained dist/style.css every web client imports.
+    const dir = makeFixtureRepo((d) =>
+      writeFileSync(join(d, 'src', 'css', 'borders2.css'), ':root {\n    --border-w: 1px;\n}\n'),
+    );
+    try {
+      const r = runFixtureBuild(dir);
+      expect(r.status, 'an unimported token file must abort the build').not.toBe(0);
+      expect(r.stderr).toMatch(/build-css/);
+      expect(r.stderr).toMatch(/borders2\.css/);
+      expect(r.stderr).toMatch(/@import/);
+      // The pin runs before any write: a rejected build leaves no half-built
+      // dist/ behind.
+      expect(existsSync(join(dir, 'dist'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['@import url(…) form', "@import url('./colors.css');"],
+    ['nested relative path', "@import './sub/x.css';"],
+  ])('fails loud listing surviving lines for an unmatchable %s', (_label, plant) => {
+    // phlix-tokens-030: the inliner only matches the quoted relative
+    // './name.css' dialect; anything else would dangle unresolvably in the
+    // standalone style.css consumers import, so it must abort, naming lines.
+    const dir = makeFixtureRepo((d) => {
+      const idx = join(d, 'src', 'css', 'index.css');
+      writeFileSync(idx, `${readFileSync(idx, 'utf8')}\n${plant}\n`);
+    });
+    try {
+      const r = runFixtureBuild(dir);
+      expect(r.status, 'a surviving @import must abort the build').not.toBe(0);
+      expect(r.stderr).toMatch(/NOT self-contained/);
+      expect(r.stderr).toMatch(/style\.css:[0-9]+: @import/);
+      expect(existsSync(join(dir, 'dist'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('the clean fixture tree still builds exit 0 with no dist/ leftovers', () => {
+    // Anti-tautology for the two guards above: with nothing planted, the same
+    // fixture shape passes both pins — the aborts convict the plant, not the
+    // fixture.
+    const dir = makeFixtureRepo();
+    try {
+      const r = runFixtureBuild(dir);
+      expect(r.status, r.stderr).toBe(0);
+      expect(r.stdout).toMatch(/built dist\/style\.css/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
