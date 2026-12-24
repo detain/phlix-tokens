@@ -786,8 +786,12 @@ Checklist, in order, for adding e.g. `dawn`:
    `BuiltInThemes::IDS` ↔ console preset ids, set equality — ids in lockstep,
    values deliberately not diffed) fail loudly if step 1/2 landed on one side
    only. The vocabulary pin is sibling-absent-safe: hosted CI clones this repo
-   alone and reports the foreign legs as explicit skips — run it on an estate
-   dev checkout (siblings present) before cascading.
+   alone and reports the foreign legs as explicit skips, and the push CI's
+   skip-census step (`scripts/cross-repo-skip-census.mjs`) warns naming the
+   count on every single-repo run. The weekly scheduled `cross-repo` CI job
+   clones every sibling and requires ZERO skips, so the estate-wide run is
+   machine-enforced — no human "run it on a dev checkout before cascading"
+   duty remains.
 6. **Run the consumer-reference gate.** `node scripts/check-consumer-refs.mjs`
    — a pure theme-add introduces no new custom-property names, so it must stay
    green against the unchanged 144-name roster; if it prints `NEW-VIOLATION`,

@@ -3,11 +3,20 @@
 # Deterministic gate: regenerate tokens (must be a no-op vs the committed
 # artifact), typecheck, build, and run the full vitest suite — plus a hard
 # npm-audit leg. Runs on every push to master and on pull requests, plus
-# manual dispatch.
+# manual dispatch. A weekly schedule (S-tokens-006) additionally runs the
+# `cross-repo` job, which clones the estate siblings so the cross-repo guard
+# legs EXECUTE instead of self-skipping green; the same schedule costs one
+# extra ordinary pass of the other two jobs per week (workflow-level triggers
+# are not per-job — the hub's S181 note records the same trade).
 name: tokens-ci
 
 on:
   workflow_dispatch:
+  # Mondays ~04:41 UTC — deliberately off the hub's 03:17 and contracts'
+  # 04:23 cross-repo windows so the estate's scheduled sibling clones never
+  # race each other for the same checkout.
+  schedule:
+    - cron: '41 4 * * 1'
   pull_request:
     branches: [master]
   push:
@@ -63,7 +72,21 @@ jobs:
       # `coverage` block, so the upload below would have nothing to send.
       # It does not change which tests run — the full suite runs either way,
       # so this comment carries no file/test counts to go stale.
-      - run: npm run test:run -- --coverage
+      # The JSON reporter (S-tokens-006) exists for the skip census below;
+      # `--reporter=default --reporter=json` keeps the human log intact.
+      - run: npm run test:run -- --coverage --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
+
+      - name: Cross-repo guard skip census (warning)
+        # THIS job clones phlix-tokens alone, so the estate guard legs in
+        # test/themes-vocabulary.test.mjs, test/consumer-refs.test.mjs and
+        # test/pin-skew.test.mjs self-skip here BY DESIGN — but a green run
+        # that executed none of them used to be indistinguishable from one
+        # that did (finding tokens-005). The census counts the skips from the
+        # JSON report and raises a `::warning::` naming the count on every
+        # single-repo run; the scheduled `cross-repo` job below is where they
+        # must actually execute. Warning, not error: skipping is correct
+        # here, silence was the bug.
+        run: node scripts/cross-repo-skip-census.mjs "$RUNNER_TEMP/vitest.json" --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Upload coverage to Codacy
         uses: codacy/codacy-coverage-reporter-action@89d6c85cfafaec52c72b6c5e8b2878d33104c699 # v1.3.0
@@ -97,3 +120,53 @@ jobs:
       - run: npm ci
       - name: npm-audit gate (subset law over an explicitly justified allow-list)
         run: node scripts/audit-gate.mjs
+
+  # Cross-repo guard legs (S-tokens-006, finding tokens-005). The `test` job
+  # above clones phlix-tokens alone, so every leg that pins this package
+  # AGAINST its sibling checkouts — themes-vocabulary (server + console),
+  # consumer-refs (ui, tizen, console + the eleven theme trees), pin-skew
+  # (ui/tizen/windows/mobile manifests + this repo's published tags) —
+  # self-skips there by the estate cross-repo-guard convention. Before this
+  # job, that meant hosted CI executed ZERO of them while reporting green,
+  # and the only real run was a README-assigned human duty nobody recorded.
+  # This job clones every sibling the guards read at the exact `../<repo>`
+  # paths the tests resolve, runs the same suite, and the census runs with
+  # --require-zero: a skip here is drift or a broken layout, never a pass.
+  # The clone law is the contracts route-currency precedent: anonymous
+  # (all estate repos are public — probed), --depth 1, and a failed clone
+  # exits 1 LOUD — nothing compared must never read as green.
+  cross-repo:
+    runs-on: ubuntu-26.04
+    steps:
+      # fetch-depth: 0 — the pin-skew git oracle arms (GIT_TAGS probe, the
+      # ANCHOR-DIVERGENCE-through-real-git leg) need this repo's published
+      # `v*` tags; a default depth-1 checkout would turn them into visible
+      # skips, and a visible skip fails the --require-zero census below.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Clone sibling checkouts at the paths the guards resolve
+        run: |
+          set -u
+          for r in phlix-server phlix-console-client phlix-ui phlix-tizen-client \
+                   phlix-windows-client phlix-mobile-client \
+                   phlix-plugin-arctic-jade-theme phlix-plugin-emerald-abyss-theme \
+                   phlix-plugin-jade-theme phlix-plugin-mystic-jade-theme \
+                   phlix-plugin-obsidian-flame-theme phlix-plugin-phantom-mint-theme \
+                   phlix-plugin-phantom-violet-theme phlix-plugin-sample-theme \
+                   phlix-plugin-spectral-dusk-theme phlix-plugin-void-bloom-theme \
+                   phlix-plugin-volcanic-ember-theme; do
+            git clone --depth 1 "https://github.com/detain/$r.git" "../$r" \
+              || { echo "::error::could not fetch $r master — the sibling legs would compare nothing"; exit 1; }
+          done
+      - run: npm ci
+      - run: npm run test:run -- --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/vitest.json"
+      - name: Cross-repo guard skip census (must be zero)
+        # Acceptance for this job: the themes-vocabulary / consumer-refs /
+        # pin-skew legs EXECUTE — 0 skipped, and the executed counts are
+        # reported into the run summary. --require-zero reddens on any skip.
+        run: node scripts/cross-repo-skip-census.mjs "$RUNNER_TEMP/vitest.json" --require-zero --summary "$GITHUB_STEP_SUMMARY"
