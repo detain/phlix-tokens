@@ -31,6 +31,13 @@ import {
   luminance,
 } from '../src/index';
 
+// S-tokens-013 (tokens-028): reuse the generator's canonical quote-tolerant
+// selector dialect rather than a test-local single-quote literal — the same
+// single-source pattern selector-twins.test.ts consumes, so the test's view of
+// the shipped CSS and the generator's view cannot drift into different quote
+// dialects.
+import { attributeSelectorPattern } from '../scripts/lib/tokens.mjs';
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /**
@@ -632,18 +639,20 @@ describe('deriveAccentVars / accent helpers', () => {
   it('THEME_SCHEMES matches the color-scheme each colors.css block declares', async () => {
     // Dynamic read so the failure names the missing export — a static import
     // of a not-yet-existing binding would break the file's whole link step.
-    // NOTE (S-tokens-07 / phlix-tokens-027): the scan below is single-quote-only
-    // — a `[data-theme="x"]` or unquoted block is INVISIBLE to it, the same
-    // silent-invisibility class the 027 @media guard cures upstream. Near-miss
-    // [data-theme] selectors abort generation in buildTokens (t06 021-guard)
-    // before this test can under-report; the quote-tolerant selector scan rides
-    // the S-tokens-11 selector-twins leg.
+    // S-tokens-013 (tokens-028): the scan is built from the lib's canonical
+    // quote-tolerant pattern (selector-twins' single source), so a
+    // `[data-theme="x"]` block's color-scheme is visible to this leg — the
+    // old single-quote-only literal silently skipped it. Near-miss
+    // [data-theme] selectors still abort generation in buildTokens (t06
+    // 021-guard) before this test can under-report.
+    // Groups: 1 = quote, 2 = theme name, 3 = block body.
     const mod = (await import('../src/index')) as { THEME_SCHEMES?: Record<string, string> };
     expect(mod.THEME_SCHEMES, 'THEME_SCHEMES is not exported').toBeDefined();
     const declared: Record<string, string> = {};
-    for (const m of COLORS_CSS_STRIPPED.matchAll(/\[data-theme='(\w+)'\][^{]*\{([^}]*)\}/g)) {
-      const cs = /color-scheme:\s*(\w+)/.exec(m[2]);
-      if (cs) declared[m[1]] = cs[1];
+    const blockRe = new RegExp(`${attributeSelectorPattern('data-theme')}[^{]*\\{([^}]*)\\}`, 'g');
+    for (const m of COLORS_CSS_STRIPPED.matchAll(blockRe)) {
+      const cs = /color-scheme:\s*(\w+)/.exec(m[3]);
+      if (cs) declared[m[2]] = cs[1];
     }
     expect(Object.keys(declared).sort()).toEqual([...THEMES].sort());
     expect({ ...mod.THEME_SCHEMES }).toEqual(declared);

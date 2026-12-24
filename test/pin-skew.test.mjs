@@ -47,6 +47,23 @@ const ESTATE = join(REPO, '..');
 const SIBLINGS_PRESENT = ['phlix-ui', 'phlix-tizen-client', 'phlix-windows-client', 'phlix-mobile-client']
   .every((r) => existsSync(join(ESTATE, r, 'package.json')));
 
+// S-tokens-013 (tokens-026): the git probe's availability is hoisted to module
+// scope so the two git-backed arms report a VISIBLE skip on a tags-less clone,
+// in the same skipIf shape as the file's sibling real-tree arms. They
+// previously `return`ed from inside the body when git was unprobeable, which
+// vitest reported as a zero-assertion PASS — the silent-leg class this step
+// cures. null = git unprobeable; [] = probeable but no `v*` tags.
+const GIT_TAGS = (() => {
+  const probe = spawnSync('git', ['-C', REPO, 'tag', '--list', 'v*'], { encoding: 'utf8' });
+  if (probe.error || probe.status !== 0) return null; // git-unknown disclosed by the gate itself
+  return probe.stdout.split('\n').map((s) => s.trim()).filter(Boolean);
+})();
+// Any `v*` tag present — enough for the semver skip-disclosure precondition.
+const GIT_TAGS_PROBEABLE = Array.isArray(GIT_TAGS) && GIT_TAGS.length > 0;
+// The published anchor lineage is probeable (v0.2.3 present) — the exact
+// precondition the ANCHOR-DIVERGENCE-through-real-git arm had in its body.
+const GIT_HAS_ANCHOR_TAGS = Array.isArray(GIT_TAGS) && GIT_TAGS.includes('v0.2.3');
+
 // Transcribed from the 2026-12-11 measured run (staircase: 2026-11-27
 // original single-entry v0.2.1 lag; mid-day rotation recorded the CONSUMED
 // tolerance when the re-pin wave moved phlix-ui to #v0.2.3; post-ritual
@@ -254,16 +271,19 @@ describe('pin-skew gate — real sibling trees', () => {
     expect(out).toContain('VERDICT FAIL');
   });
 
-  it.skipIf(!SIBLINGS_PRESENT)('every v* tag in this checkout is semver — the GIT skip-disclosure precondition', () => {
+  it.skipIf(!GIT_TAGS_PROBEABLE)('every v* tag in this checkout is semver — the GIT skip-disclosure precondition', () => {
     // The probe SKIPS non-semver `v*` matches and discloses them
     // (`skipped-non-semver=`). Today there are none, so no run may print the
     // field; the day a `v0.3.0-beta.1`-style tag exists, this arm convicts
     // and its author must consciously visit the disclosure path instead of
     // the probe silently guessing around the garbage.
-    const probe = spawnSync('git', ['-C', REPO, 'tag', '--list', 'v*'], { encoding: 'utf8' });
-    if (probe.error || probe.status !== 0) return; // git-unknown disclosed elsewhere
-    const tags = probe.stdout.split('\n').map((s) => s.trim()).filter(Boolean);
-    expect(tags.every((t) => /^v\d+\.\d+\.\d+$/.test(t)), tags.join(',')).toBe(true);
+    //
+    // S-tokens-013 (tokens-026): git availability is hoisted into the skipIf
+    // above (shared GIT_TAGS probe), so a tags-less clone is a VISIBLE skip
+    // matching the sibling real-tree arms. The old in-body
+    // `if (probe.error || probe.status !== 0) return;` made the same
+    // condition a zero-assertion PASS — the silent-leg class this step cures.
+    expect(GIT_TAGS.every((t) => /^v\d+\.\d+\.\d+$/.test(t)), GIT_TAGS.join(',')).toBe(true);
     const { out } = runGate([]);
     expect(out).not.toContain('skipped-non-semver=');
   });
@@ -429,11 +449,14 @@ describe('pin-skew gate — scratch mechanics (mutation teeth)', () => {
     expect(missingManifest.out).toContain('FAIL-REASON phlix-tizen-client: package.json absent');
   });
 
-  it('tampering the manifest anchor past the published tag convicts ANCHOR-DIVERGENCE through real git', () => {
+  it.skipIf(!GIT_HAS_ANCHOR_TAGS)('tampering the manifest anchor past the published tag convicts ANCHOR-DIVERGENCE through real git', () => {
     // Runs on THIS host only when the repo's own tags are probeable — the
     // same skipIf-guarded shape as the real-tree pins.
-    const probe = spawnSync('git', ['-C', REPO, 'tag', '--list', 'v*'], { encoding: 'utf8' });
-    if (probe.error || probe.status !== 0 || !probe.stdout.split('\n').includes('v0.2.3')) return;
+    //
+    // S-tokens-013 (tokens-026): the git precondition is hoisted into the
+    // skipIf above (shared GIT_TAGS probe), so a tags-less clone is a VISIBLE
+    // skip. The old in-body `return` on the same condition was a
+    // zero-assertion PASS — the silent-leg class this step cures.
     // dep-wave-1216: the tolerated leg follows the roster's rotated #v0.2.4.
     const root = fixture({ 'phlix-ui': pinToAnchor, 'phlix-tizen-client': 'none', 'phlix-windows-client': 'none', 'phlix-mobile-client': 'github:detain/phlix-tokens#v0.2.4' });
     const { code, out } = runGate(['--root', root, '--pkg', scratchPkg(root, '9.9.9'), '--today', '2026-11-27']);
