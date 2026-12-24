@@ -953,15 +953,11 @@ function s(e, t) {
 }
 var c = ({ r: e, g: t, b: n }, r) => `rgba(${i(e)}, ${i(t)}, ${i(n)}, ${r})`;
 function l({ r: e, g: t, b: n }) {
-	let r = [
-		e,
-		t,
-		n
-	].map((e) => {
+	let r = (e) => {
 		let t = e / 255;
 		return t <= .03928 ? t / 12.92 : ((t + .055) / 1.055) ** 2.4;
-	});
-	return .2126 * r[0] + .7152 * r[1] + .0722 * r[2];
+	};
+	return .2126 * r(e) + .7152 * r(t) + .0722 * r(n);
 }
 var u = "#2a1804", d = "#fff8ec", f = [
 	"--accent",
