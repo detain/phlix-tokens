@@ -61,7 +61,10 @@ function strippedCss(): string {
  */
 function cssSelectorValues(code: string, attr: string): string[] {
   const re = attributeSelectorScan(attr);
-  return [...new Set([...code.matchAll(re)].map((m) => m[2]))].sort();
+  // Group 2 always participates in this pattern, but the RegExpMatchArray
+  // index type says otherwise under noUncheckedIndexedAccess (S-tokens-010) —
+  // narrow it away rather than assert it away.
+  return [...new Set([...code.matchAll(re)].map((m) => m[2]).filter((x): x is string => x !== undefined))].sort();
 }
 
 describe('theme/density/motion attribute twins (themes.ts ↔ src/css)', () => {

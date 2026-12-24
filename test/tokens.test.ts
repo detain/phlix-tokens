@@ -54,7 +54,11 @@ const COLORS_CSS_STRIPPED = COLORS_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
  *  and neither do the cased `--color-accent…` aliases). */
 function cssAccentNames(): string[] {
   return [
-    ...new Set([...COLORS_CSS_STRIPPED.matchAll(/^\s*(--accent[a-z-]*)\s*:/gm)].map((m) => m[1])),
+    ...new Set(
+      [...COLORS_CSS_STRIPPED.matchAll(/^\s*(--accent[a-z-]*)\s*:/gm)]
+        .map((m) => m[1])
+        .filter((n): n is string => n !== undefined),
+    ),
   ].sort();
 }
 
@@ -453,7 +457,8 @@ describe('font family tokens', () => {
     for (const [key, value] of Object.entries(EXPECTED)) {
       expect(data.tokens.typography[key], `json tokens.typography[${key}]`).toBe(value);
       for (const t of THEMES) {
-        expect(data.themes[t][key], `json themes.${t}[${key}]`).toBe(value);
+        const themeVals = data.themes[t] ?? {};
+        expect(themeVals[key], `json themes.${t}[${key}]`).toBe(value);
       }
     }
     // No lower-cased spelling of a cased family may appear ANYWHERE in the
@@ -500,7 +505,7 @@ describe('deriveAccentVars / accent helpers', () => {
   // #fff/#000 extremes take the text, again by measured ratio.
   it('state-level hues take the higher-contrast curated ink; both-fail hues take an extreme', () => {
     const inkOf = (hex: string): string =>
-      (deriveAccentVars(hex) as Record<string, string>)['--accent-contrast'];
+      (deriveAccentVars(hex) as Record<string, string>)['--accent-contrast'] ?? '';
     // Measured at authoring: old rule gave these the LIGHT ink at 2.04–3.10:1
     // on their own fill; the dark ink measures 5.21–7.91:1 and wins.
     for (const hex of ['#e8a33d', '#61c073', '#5aa9d6', '#ef5e57']) {
@@ -529,7 +534,7 @@ describe('deriveAccentVars / accent helpers', () => {
         for (const l of [0.1, 0.2, 0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7, 0.8, 0.9]) {
           const hex = hslToHex(h, s, l);
           const vars = deriveAccentVars(hex) as Record<string, string>;
-          const ink = vars['--accent-contrast'];
+          const ink = vars['--accent-contrast'] ?? '';
           expect(
             contrastRatio(ink, hex),
             `ink ${ink} on accent ${hex} (h=${h} s=${s} l=${l})`,
@@ -596,7 +601,7 @@ describe('deriveAccentVars / accent helpers', () => {
 
   it('derives --accent-text darkened-to-AA for the light scheme', () => {
     const daylight = resolveTheme('daylight');
-    const surfaces = ['--bg', '--surface', '--surface-2', '--surface-3'];
+    const surfaces = ['--bg', '--surface', '--surface-2', '--surface-3'] as const;
     // Amber-as-text measures 1.82–2.01:1 on the light surfaces; the colors.css
     // daylight block answers with a darkened ramp step (`var(--amber-800)`).
     // The derivation is the continuous form of that law — same relationship
@@ -607,7 +612,7 @@ describe('deriveAccentVars / accent helpers', () => {
     const amber = deriveAccentVars('#f5a524', 'light') as Record<string, string>;
     for (const s of surfaces) {
       expect(
-        contrastRatio(amber['--accent-text'], daylight[s]),
+        contrastRatio(amber['--accent-text'] ?? '', daylight[s] ?? ''),
         `derived amber on ${s}`,
       ).toBeGreaterThanOrEqual(4.5);
     }
@@ -620,7 +625,7 @@ describe('deriveAccentVars / accent helpers', () => {
       const d = deriveAccentVars(h, 'light') as Record<string, string>;
       for (const s of surfaces) {
         expect(
-          contrastRatio(d['--accent-text'], daylight[s]),
+          contrastRatio(d['--accent-text'] ?? '', daylight[s] ?? ''),
           `${h} derived on ${s}`,
         ).toBeGreaterThanOrEqual(4.5);
       }
@@ -651,8 +656,8 @@ describe('deriveAccentVars / accent helpers', () => {
     const declared: Record<string, string> = {};
     const blockRe = new RegExp(`${attributeSelectorPattern('data-theme')}[^{]*\\{([^}]*)\\}`, 'g');
     for (const m of COLORS_CSS_STRIPPED.matchAll(blockRe)) {
-      const cs = /color-scheme:\s*(\w+)/.exec(m[3]);
-      if (cs) declared[m[2]] = cs[1];
+      const cs = /color-scheme:\s*(\w+)/.exec(m[3] ?? '');
+      if (cs && m[2] && cs[1]) declared[m[2]] = cs[1];
     }
     expect(Object.keys(declared).sort()).toEqual([...THEMES].sort());
     expect({ ...mod.THEME_SCHEMES }).toEqual(declared);
@@ -841,8 +846,9 @@ describe('overlay scrim pair (PLATE-12u, un-gates S-ui-design-42)', () => {
       readFileSync(join(__dirname, '..', 'dist', 'tokens.json'), 'utf8'),
     ) as { tokens: Record<string, Record<string, string>> };
     for (const theme of THEMES) {
-      expect(dist.tokens[theme]['--scrim'], `dist --scrim (${theme})`).toBe(SCRIM_VALUES[theme]);
-      expect(dist.tokens[theme]['--scrim-blur'], `dist --scrim-blur (${theme})`).toBe('4px');
+      const themeVals = dist.tokens[theme] ?? {};
+      expect(themeVals['--scrim'], `dist --scrim (${theme})`).toBe(SCRIM_VALUES[theme]);
+      expect(themeVals['--scrim-blur'], `dist --scrim-blur (${theme})`).toBe('4px');
     }
   });
 
@@ -933,15 +939,19 @@ describe('contrast', () => {
 
   for (const t of THEMES) {
     it(`${t} meets WCAG 2.1 AA for the key foreground/background pairs`, () => {
+      // The `?? ''`s are noUncheckedIndexedAccess (S-tokens-010) plumbing:
+      // a missing token now types as undefined instead of lying about being a
+      // string. contrastRatio() throws on an unparseable hex, so an absent
+      // key still reddens the it() — the pin keeps its teeth.
       const m = resolveTheme(t);
-      const text = m['--text'];
-      const bg = m['--bg'];
-      const surface = m['--surface'];
-      const accent = m['--accent'];
-      const onAccent = m['--text-on-accent'];
-      const muted = m['--text-muted'];
-      const accentText = m['--accent-text'];
-      const subtle = m['--text-subtle'];
+      const text = m['--text'] ?? '';
+      const bg = m['--bg'] ?? '';
+      const surface = m['--surface'] ?? '';
+      const accent = m['--accent'] ?? '';
+      const onAccent = m['--text-on-accent'] ?? '';
+      const muted = m['--text-muted'] ?? '';
+      const accentText = m['--accent-text'] ?? '';
+      const subtle = m['--text-subtle'] ?? '';
 
       // --text on --bg and on --surface
       expect(
@@ -994,7 +1004,7 @@ describe('contrast', () => {
       // the values were lifted here.
       for (const surf of ['--surface-2', '--surface-3']) {
         expect(
-          contrastRatio(subtle, m[surf]),
+          contrastRatio(subtle, m[surf] ?? ''),
           `${t}: --text-subtle on ${surf}`,
         ).toBeGreaterThanOrEqual(AA);
       }
@@ -1005,7 +1015,7 @@ describe('contrast', () => {
       // bare background. Daylight failed amber-600 wash over --surface-3.
       for (const surf of ['--bg', '--surface', '--surface-2', '--surface-3']) {
         expect(
-          contrastRatio(accentText, compositeOver(m['--accent-soft'], m[surf])),
+          contrastRatio(accentText, compositeOver(m['--accent-soft'] ?? '', m[surf] ?? '')),
           `${t}: --accent-text on --accent-soft over ${surf}`,
         ).toBeGreaterThanOrEqual(AA);
       }
@@ -1017,7 +1027,7 @@ describe('contrast', () => {
       for (const role of ['--error', '--success', '--warning', '--info']) {
         for (const surf of ['--surface-2', '--surface-3']) {
           expect(
-            contrastRatio(m[role], m[surf]),
+            contrastRatio(m[role] ?? '', m[surf] ?? ''),
             `${t}: ${role} on ${surf}`,
           ).toBeGreaterThanOrEqual(AA);
         }
@@ -1031,7 +1041,7 @@ describe('contrast', () => {
       // ramp re-cut.
       for (const fill of ['--accent-hover', '--accent-active']) {
         expect(
-          contrastRatio(onAccent, m[fill]),
+          contrastRatio(onAccent, m[fill] ?? ''),
           `${t}: --text-on-accent on ${fill}`,
         ).toBeGreaterThanOrEqual(AA);
       }
@@ -1056,7 +1066,7 @@ describe('contrast', () => {
       const m = resolveTheme(theme);
       for (const key of ['--bg', '--surface', '--surface-2', '--surface-3']) {
         expect(
-          contrastRatio(compositeOver(m['--accent-ring'], m[key]), m[key]),
+          contrastRatio(compositeOver(m['--accent-ring'] ?? '', m[key] ?? ''), m[key] ?? ''),
           `${theme} --accent-ring over ${key}`,
         ).toBeGreaterThanOrEqual(3);
       }
@@ -1076,11 +1086,11 @@ describe('contrast', () => {
     for (const t of THEMES) {
       const m = resolveTheme(t);
       expect(
-        contrastRatio(m['--text-faint'], m['--bg']),
+        contrastRatio(m['--text-faint'] ?? '', m['--bg'] ?? ''),
         `${t}: --text-faint on --bg stays ghost-tier`,
       ).toBeLessThan(3);
       expect(
-        contrastRatio(m['--text-faint'], m['--surface']),
+        contrastRatio(m['--text-faint'] ?? '', m['--surface'] ?? ''),
         `${t}: --text-faint on --surface stays ghost-tier`,
       ).toBeLessThan(3);
     }
@@ -1187,8 +1197,8 @@ describe('parseRules at-rule block guard (S-tokens-07 / phlix-tokens-027)', () =
     expect(() => parseRules('/* legacy note: we once used @media here */\n:root { --a: 1px }')).not.toThrow();
     const rules = parseRules(':root, [data-theme=\'x\'] { --a: 1rem; color: red }');
     expect(rules).toHaveLength(1);
-    expect(rules[0].selectors).toEqual([':root', "[data-theme='x']"]);
-    expect(rules[0].decls).toEqual([{ prop: '--a', value: '1rem' }]);
+    expect(rules[0]?.selectors).toEqual([':root', "[data-theme='x']"]);
+    expect(rules[0]?.decls).toEqual([{ prop: '--a', value: '1rem' }]);
   });
 
   it('keeps the @import statement carve-out skipped, not thrown', () => {
@@ -1244,7 +1254,7 @@ describe('generated token value-format census (S-tokens-07 / phlix-tokens-027)',
 
   function classifyTokenValue(v: string): ValueShape | null {
     const hits = SHAPE_TESTS.filter(([, test]) => test(v)).map(([tag]) => tag);
-    return hits.length === 1 ? hits[0] : null;
+    return hits.length === 1 ? hits[0] ?? null : null;
   }
 
   interface Leaf {
@@ -1372,7 +1382,7 @@ describe('generated token value-format census (S-tokens-07 / phlix-tokens-027)',
       expect(
         resolveTheme(t),
         `resolveTheme('${t}') drifts from tokens.generated.json`,
-      ).toEqual(artifact.themes[t]);
+      ).toEqual(artifact.themes?.[t] ?? {});
     }
   });
 
@@ -1444,7 +1454,7 @@ describe('alias table (S-tokens-13 / phlix-tokens-034)', () => {
 		const decls = [...COLORS_CSS_STRIPPED.matchAll(/^\s*(--color-[a-z0-9-]+):\s*([^;]+);/gm)];
 		expect(decls.length).toBeGreaterThan(0); // census cannot hide behind an empty filter
 		const impure = decls
-			.map((m) => [m[1], m[2].trim()] as const)
+			.map((m) => [m[1] ?? '', (m[2] ?? '').trim()] as const)
 			.filter(([, value]) => !/^var\(--[a-z0-9-]+\)$/.test(value))
 			.map(([prop, value]) => `${prop}: ${value}`);
 		expect(impure, `non-alias --color-* bodies: ${impure.join(' | ')}`).toEqual([]);

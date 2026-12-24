@@ -43,11 +43,14 @@ export const rgba = ({ r, g, b }: RGB, a: number): string => `rgba(${clamp(r)}, 
 
 /** Relative luminance (WCAG 2.1) for picking readable ink on a fill. */
 export function luminance({ r, g, b }: RGB): number {
-  const ch = [r, g, b].map((v) => {
+  // Per-channel helper, not an indexed array: under noUncheckedIndexedAccess
+  // (S-tokens-010) the `ch[0]`-style reads below typed as `number | undefined`.
+  // Same math, same order — runtime bytes are unchanged.
+  const lin = (v: number): number => {
     const s = v / 255;
     return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 
 /**
