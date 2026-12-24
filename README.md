@@ -22,8 +22,9 @@ Across the estate, adoption is by mechanism:
   map — `src/theme/serverTheme.ts` reads `resolveTheme`; joined the direct
   roster at the S-tokens-18 re-pin wave; pins
   `github:detain/phlix-tokens#v0.2.4`) and phlix-server
-  (vendors the tag-pinned tarball; its `ColorsCssParityTest` byte-pins
-  `src/css/colors.css`).
+  (vendors the package through composer, pinned to the immutable commit-sha
+  archive — `archive/<sha>.tar.gz` + `reference` + `shasum`; its
+  `ColorsCssParityTest` byte-pins `src/css/colors.css`).
 - **Indirect, via the phlix-ui bundle:** the windows and tizen clients — their
   shipped SPA bundles embed this package's CSS; they do not depend on the
   package themselves.
@@ -536,19 +537,22 @@ bytes, so a CSS edit is only half the change. The surfaces, in custody order:
 - `docs/token-reference.md` — generated from the same resolved map by
   `npm run generate:reference`; pinned by its own test.
 
-Downstream pins (as measured 2026-11-27):
+Downstream pins (as measured 2026-12-23):
 
-- **phlix-ui** depends on `github:detain/phlix-tokens#v0.2.1` — a **tag**, so
+- **phlix-ui** depends on `github:detain/phlix-tokens#v0.2.4` — a **tag**, so
   nothing reaches ui until this repo tags — and its build embeds
   `dist/style.css`.
-- **phlix-server** vendors the tag's **codeload archive tarball**
-  (`archive/refs/tags/v0.2.3.tar.gz`) as a dev-only, **tag-pinned** composer
-  package: the inline `type: package` entry in its `composer.json` and the
-  `composer.lock` dist reference both carry the mutable `v0.2.3` tag — no
-  commit reference, no dist `shasum`, anywhere in composer's metadata. The
-  peeled commit (`cfae43fd`) is recorded nowhere in the composer pair — only
-  inside the guard test itself (`ColorsCssParityTest::TOKENS_COMMIT`), and
-  there only as a human-readable note. The bytes,
+- **phlix-server** vendors the package as a dev-only composer package pinned
+  to the **immutable commit-sha archive**: the inline `type: package` entry in
+  its `composer.json` carries dist url
+  `https://github.com/detain/phlix-tokens/archive/<full-40-sha>.tar.gz`
+  (`archive/9b210f98...tar.gz`, the peeled head of `v0.2.4`) together with a
+  `reference` and a dist `shasum`, and `composer.lock` records the same
+  commit-sha form. The mutable tag-idiom URL (`archive/refs/tags/...` with no
+  reference and no shasum) that this section described until 2026-12-11 was
+  retired in S-server-once-29 — a tag can silently roll, a full sha cannot.
+  The peeled commit now lives in the composer pair (`reference`) **and** in
+  the guard test (`ColorsCssParityTest::TOKENS_COMMIT`). The bytes,
   not the ref, carry the pin: the guard
   `tests/Unit/Theming/ColorsCssParityTest.php` (1) sha256-pins the vendored
   `src/css/colors.css` against its `COLORS_CSS_SHA256` constant, (2) parses it
@@ -775,9 +779,13 @@ Checklist, in order, for adding e.g. `dawn`:
    cascade"; the JS-consumer pin-skew rule applies to every leg's tag/pin
    rotation):
    - land here → push → tag;
-   - **phlix-server**: re-vendor the new tag's tarball and rotate
-     `ColorsCssParityTest` (`TOKENS_COMMIT` note + `COLORS_CSS_SHA256`); add
-     the id + 53-token transcription to `src/Theming/BuiltInThemes.php`, the
+   - **phlix-server**: re-vendor at the new tag's peeled commit in
+     commit-sha archive form — bump the inline `type: package` dist to
+     `archive/<full-40-sha>.tar.gz` + `reference` + `shasum` (never the
+     mutable tag-idiom URL, retired in S-server-once-29) — and rotate
+     `ColorsCssParityTest` (`TOKENS_COMMIT` + `COLORS_CSS_SHA256`); add
+     the id + 57-token transcription (the per-block census the parity test
+     asserts) to `src/Theming/BuiltInThemes.php`, the
      id to `ThemeTokenValidator::RESERVED_IDS` (reserves it against plugin
      hijacking) and to the `ThemeTokenAllowlist` surface, and `BuiltInThemesTest`
      re-diffs the values against the delivered file;
@@ -793,8 +801,9 @@ Checklist, in order, for adding e.g. `dawn`:
      `Fixtures/dump-phlix-tokens-palette.php` against the tokens checkout to
      regenerate it (its served-surface list is itself a literal constant —
      extend it with the new theme), re-run the hub test, and rotate the
-     test's hardcoded `EXPECTED_THEME_COUNT`/`EXPECTED_PAIR_COUNT`
-     denominators (3/53/159 today) as the theme count moves; `--check`
+     test's hardcoded `EXPECTED_THEME_COUNT`/`EXPECTED_TOKENS_PER_THEME`/
+     `EXPECTED_PAIR_COUNT` denominators (3/53/159 today) as the theme count
+     moves; `--check`
      byte-compares without writing and is the fixture-currency probe to run
      whenever tokens moves;
    - **phlix-ui**: bump the tag-pin and add the picker/label entries —
