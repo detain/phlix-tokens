@@ -389,7 +389,8 @@ function buildTokens(files) {
       for (const sel of rule.selectors) {
         const g = classify(sel, themeNames);
         if (!g) {
-          // phlix-tokens-021 fail-loud. A well-formed `[data-theme='x']` can
+          // phlix-tokens-021 fail-loud, widened by S-tokens-007 to
+          // [data-density]. A well-formed `[data-theme='x']` can
           // never land here: `deriveThemeNames` collects every THEME_SELECTOR_RE
           // match from this same file walk, so its name is by construction in
           // `themeNames`. Reaching this branch with `[data-theme` in the
@@ -404,14 +405,34 @@ function buildTokens(files) {
           // and assertNonVacuous. Non-[data-theme selectors (.foo, #bar, reset
           // rules) stay ignored by design, and the NON_TOKEN_CSS carve-out
           // above keeps exempting index.css wholesale.
-          if (sel.includes('[data-theme')) {
+          //
+          // The density arm carried the identical silent-drop hole until
+          // S-tokens-007, and its convictable set is WIDER than the theme
+          // arm's by construction: density names are the fixed DENSITY_NAMES
+          // roster, never derived from the walk, so even the well-formed
+          // `[data-density='roomy']` classifies to nothing. A new density is
+          // a deliberate src/themes.ts + DENSITY_NAMES edit (selector-twins
+          // pins the CSS to that roster), so an off-roster block is always a
+          // mistake — exactly the tokens-012 finding. The roster is named in
+          // the message because, unlike a theme near-miss, the fix here is
+          // usually a wrong value rather than a wrong spelling.
+          const claim =
+            sel.includes('[data-theme')
+              ? { attr: 'data-theme', noun: 'theme', roster: null }
+              : sel.includes('[data-density')
+                ? { attr: 'data-density', noun: 'density', roster: DENSITY_NAMES }
+                : null;
+          if (claim) {
             throw new Error(
               `generate-tokens: selector ${JSON.stringify(sel)} in src/css/${file.name} ` +
-                'contains `[data-theme` but classifies to no theme — its custom ' +
+                `contains \`[${claim.attr}\` but classifies to no ${claim.noun} — its custom ` +
                 'properties would be silently dropped from the token model. The parser ' +
-                "only reads the bare form [data-theme='name'] (quoted value, no " +
-                'attribute flags, no combinators or compound selectors); fix the ' +
-                'selector or move the rule out of the token stylesheets.',
+                `only reads the bare form [${claim.attr}='name'] (quoted value, no ` +
+                'attribute flags, no combinators or compound selectors)' +
+                (claim.roster
+                  ? `; the ${claim.noun} roster is ${claim.roster.map((d) => `'${d}'`).join(', ')}`
+                  : '') +
+                '; fix the selector or move the rule out of the token stylesheets.',
             );
           }
           continue; // not :root, not theme, not density — contributes nothing by design

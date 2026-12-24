@@ -364,6 +364,35 @@ describe('generate-tokens CLI — a vacuous run must exit non-zero', () => {
   });
 });
 
+describe('generate-tokens CLI — unclassifiable [data-density] selectors abort the run', () => {
+  // NEW GUARD (S-tokens-007) — phlix-tokens-021 made an unclassifiable
+  // `[data-theme` selector a hard error, but left the identical silent-drop
+  // hole open on the density side. The two rosters differ in kind: theme names
+  // are DERIVED from the CSS walk, so only a near-miss can go unclassified,
+  // while density names are the fixed DENSITY_NAMES list — even the well-formed
+  // `[data-density='roomy']` below classifies to nothing, and its `--`
+  // declarations would vanish from the artifacts while the browser keeps
+  // applying them. Fails against the pre-widening buildTokens, green against
+  // the widened abort arm.
+  it('fails when a [data-density] block classifies to no density', () => {
+    const css = { ...MINIMAL_CSS };
+    css['density.css'] = MINIMAL_CSS['density.css'] + "[data-density='roomy'] { --row-h: 4rem; }\n";
+    const root = makeScratch({ css });
+    const r = run(join(root, 'scripts', 'generate-tokens.mjs'));
+
+    expect(r.status).not.toBe(0);
+    // The 021 mirror wording, density spelling.
+    expect(r.stderr).toMatch(/contains `\[data-density` but classifies to no density/);
+    // The message names the offending selector and its file, like 021's does,
+    // and states the roster the value must be in.
+    expect(r.stderr).toMatch(/\[data-density='roomy'\]/);
+    expect(r.stderr).toMatch(/src\/css\/density\.css/);
+    expect(r.stderr).toMatch(/comfortable/);
+    expect(existsSync(tsOut(root))).toBe(false);
+    expect(existsSync(jsonOut(root))).toBe(false);
+  });
+});
+
 describe('scripts/ carry no symlink-unsafe main-guard', () => {
   /**
    * Strip `/* … *\/` blocks and `// …` line comments so the scan only sees
