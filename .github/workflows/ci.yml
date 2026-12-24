@@ -2,12 +2,13 @@
 #
 # Deterministic gate: regenerate tokens (must be a no-op vs the committed
 # artifact), typecheck, build, and run the full vitest suite — plus a hard
-# npm-audit leg. Runs on every push to master and on pull requests, plus
-# manual dispatch. A weekly schedule (S-tokens-006) additionally runs the
-# `cross-repo` job, which clones the estate siblings so the cross-repo guard
-# legs EXECUTE instead of self-skipping green; the same schedule costs one
-# extra ordinary pass of the other two jobs per week (workflow-level triggers
-# are not per-job — the hub's S181 note records the same trade).
+# npm-audit leg. Triggers: every push to master, every pull request, manual
+# dispatch, and a weekly schedule (S-tokens-006). Workflow-level triggers are
+# NOT per-job, so the `cross-repo` job S-tokens-006 added — the one that
+# clones the estate siblings so the cross-repo guard legs EXECUTE instead of
+# self-skipping green — runs on every trigger, not only the schedule; the
+# schedule's own cost is one extra ordinary pass of the other two jobs per
+# week (the hub's S181 note records the same trade).
 name: tokens-ci
 
 on:
@@ -130,7 +131,10 @@ jobs:
   # job, that meant hosted CI executed ZERO of them while reporting green,
   # and the only real run was a README-assigned human duty nobody recorded.
   # This job clones every sibling the guards read at the exact `../<repo>`
-  # paths the tests resolve, runs the same suite, and the census runs with
+  # paths the tests resolve — including phlix-syncplay, whose manifest the
+  # pin-skew `--pkg` misconfig-class leg reads as the convicting oracle even
+  # though syncplay itself is not a tokens consumer (check-pin-skew.mjs's
+  # roster note) — runs the same suite, and the census runs with
   # --require-zero: a skip here is drift or a broken layout, never a pass.
   # The clone law is the contracts route-currency precedent: anonymous
   # (all estate repos are public — probed), --depth 1, and a failed clone
@@ -153,7 +157,7 @@ jobs:
         run: |
           set -u
           for r in phlix-server phlix-console-client phlix-ui phlix-tizen-client \
-                   phlix-windows-client phlix-mobile-client \
+                   phlix-windows-client phlix-mobile-client phlix-syncplay \
                    phlix-plugin-arctic-jade-theme phlix-plugin-emerald-abyss-theme \
                    phlix-plugin-jade-theme phlix-plugin-mystic-jade-theme \
                    phlix-plugin-obsidian-flame-theme phlix-plugin-phantom-mint-theme \
