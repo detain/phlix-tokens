@@ -62,6 +62,17 @@ Pin a tag: `phlix-tokens` is consumed by tag-pinned tarball across the estate.
 The bare `github:detain/phlix-tokens` form resolves the moving default branch.
 The npm-registry name is not published.
 
+Dated dist-identity note (2026-12-24): a tag-pinned install gets the
+**tag's** bytes, not master's current ones. `v0.2.4`'s dist identity is its
+tag commit `9b210f98`: `git diff --name-only v0.2.4..HEAD -- dist/` moves
+`phlix-tokens.cjs` and both source maps (the dep-wave 2026-12-16 carrier
+rebuild `7aa6c5e` — esbuild/minifier generation only; `phlix-tokens.js`
+and `tokens.json` are byte-identical across the range), and there was no
+re-cut. Consumers pinned to `#v0.2.4` (ui, mobile, the server composer
+archive at `9b210f98`) therefore resolve the pre-rebuild CJS. The split
+self-heals at v0.2.5: the cut ritual re-runs the build at the exact tagged
+tip, so the next tag's dist bytes are its own.
+
 The consumers' own manifests are the living pin truth — phlix-ui
 `package.json` (`@phlix/tokens`) and phlix-server `composer.json`
 (`detain/phlix-tokens`); this README does not track them. One dated reading:
@@ -302,7 +313,7 @@ authored values per theme; never re-derive them from the fg hex.**
 `--error-bg` / `--success-bg` / `--warning-bg` / `--info-bg` share their
 foreground's RGB on nocturne and midnight (alpha 0.14 / 0.16), but daylight
 breaks that hue law: each tint carries a lighter RGB than its foreground
-(`--error: #b53832` against `--error-bg: rgba(195, 60, 54, 0.10)`), so a
+(`--error: #ad3530` against `--error-bg: rgba(195, 60, 54, 0.10)`), so a
 consumer computing `rgba(fg, α)` paints the wrong tint on light schemes — read
 the `-bg` token. The `--color-*` legacy set is pure aliases of the canonical names,
 kept for un-migrated consumers — never add new tokens there. The aliases
@@ -418,16 +429,20 @@ what a token change cascades into live in "Releasing tokens — the cascade"
 below; this section is the cadence and custody policy around it.
 
 **Who cuts tags, and when.** Release cuts are an **owner ritual**, not a
-lane step. The current ritual produces an annotated tag object tagged
-under the house identity, peeling to a `chore(release)` commit that names
-its own authorization — v0.2.3 is the record of that shape: its peel
+lane step. The ritual produces an annotated tag object tagged under the
+house identity, peeling to a `chore(release)` commit; the
+named-authorization form of that peel is recorded on v0.2.3: its peel
 (`cfae43fd`, dated 2026-11-06) records "TAGGATE LW-086 (owner
 pre-authorized, ruling 20)", and cites the v0.2.2 peel (`1a1ee0a`) as the
-cut-recipe precedent. History predates the ritual: the first tag, v0.1.0,
+cut-recipe precedent. The newest cut diverges in that shape: v0.2.4's peel
+(`9b210f98`, dated 2026-12-10) is literally `chore(release)` but names NO
+authorization in its body (CHANGELOG-fold and gate-currency wording only),
+so the named-authorization record is v0.2.3's, not a law the tag list
+proves forward. History predates the ritual: the first tag, v0.1.0,
 is a lightweight ref (no tag object at all); the v0.1.1 through v0.2.2
 tags are annotated but peel to `fix:`/`release:`-shaped commits, and
-v0.2.3 is the only published peel that is literally `chore(release)` and
-names its authorization. A legacy tag is not evidence of the current
+v0.2.3 remains the only published peel that is both literally
+`chore(release)` and names its authorization. A legacy tag is not evidence of the current
 ritual — `git describe` and the gate both anchor on the newest. Cadence: a
 lane never demands a tag. Fix waves accumulate commits on `master` (and
 CHANGELOG entries under `[Unreleased]`, below); the owner authorizes a cut
@@ -569,8 +584,8 @@ The laws that make a "harmless" CSS reshuffle breaking:
    the folded selector `:root, [data-theme='nocturne']` (`colors.css`,
    `shadow.css`; `density.css` does the same for `comfortable`), which
    populates the base group and the theme group from one block — the server
-   parse depends on it (see the RELAX-DELIBERATELY note in
-   `scripts/lib/tokens.mjs`). Moving to `:root`-only defaults requires an
+   parse depends on it (see the "RELAX THIS ASSERTION DELIBERATELY" note
+   in `scripts/lib/tokens.mjs`). Moving to `:root`-only defaults requires an
    intentional assertion relaxation on both sides, never a silent edit.
 3. Adding or removing a token name is the same class of cascade as a re-sort
    (frozen surface); so is any change to `src/css` **comment bytes** — they
@@ -634,9 +649,11 @@ resolves the remainder against the 144 canonical names in
 ## Pin-skew gate
 
 `node scripts/check-pin-skew.mjs` — the executable half of phlix-tokens-013:
-a split pin (`phlix-ui` on `#v0.2.1` while `phlix-server` anchors `#v0.2.3`)
-means two shipped products derive accent colors from different code, and
-nothing in the estate enforced pin equality. This gate walks the JS consumers
+its founding scenario, measured 2026-11-12, was a split pin — `phlix-ui`
+sat on `#v0.2.1` while `phlix-server` anchored the `v0.2.3` archive — and
+a split means two shipped products derive accent colors from different
+code with nothing in the estate enforcing pin equality. This gate walks
+the JS consumers
 (`phlix-ui`, `phlix-tizen-client`, `phlix-windows-client`,
 `phlix-mobile-client`), reads each `@phlix/tokens` dependency pin, and
 requires every **direct** pin to equal the release anchor — the tag form
@@ -700,8 +717,9 @@ GHSA-w3gc-668g-rf8f on 7.0.6) plus a LOW minimatch advisory
 four were curable inside the declared parent ranges — eslint's `^7.0.6`
 admits 7.1.2, the `overrides.minimatch: ^11.0.8` admits 11.0.12 — and the
 same lane took them with a lock-only `npm update cross-spawn minimatch`
-(package.json untouched). The gate is ported from the phlix-windows-client
-reference design and is STRICTER than a bare `npm audit
+(package.json untouched) — dated cure figures; the lock's minimatch line
+has moved since (see the 2026-12-16 reading below). The gate is ported
+from the phlix-windows-client reference design and is STRICTER than a bare `npm audit
 --audit-level=high` step: it passes only while every reported GHSA id is
 explicitly allow-listed, at ANY severity — lows included, which a
 threshold step hides — so the standing allow-list is EMPTY (maximum
@@ -712,8 +730,8 @@ is-main guard anywhere); `test/audit-gate.test.mjs` pins the four cured
 ids as must-stay-gone, pins the exact EMPTY allow-list, exercises the
 subset/case-insensitivity laws through an injected synthetic map, and
 convicts neutering vectors in the workflow wiring. Dependabot PR #18
-(minimatch 11.0.10, LOW-only) stays the owner's call: the lock already
-carries one line above it.
+(minimatch 11.0.10, LOW-only) stays the owner's call: as measured
+2026-12-16 the lock carries 11.0.13, above it.
 
 - **Exit codes:** `0` pass (clean, or every reported id allow-listed), `1`
   unlisted advisory (or more), `2` structural — the audit verdict was
