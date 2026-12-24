@@ -3,7 +3,8 @@
  */
 
 // Tests for the consumer-reference gate (scripts/check-consumer-refs.mjs,
-// S-tokens-14, finding phlix-tokens-003).
+// S-tokens-14, finding phlix-tokens-003; plugin-theme roster joined by
+// S-tokens-020, finding tokens-034).
 //
 // Two layers, by design:
 //
@@ -47,9 +48,30 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const GATE = join(REPO, 'scripts', 'check-consumer-refs.mjs');
 const ESTATE = join(REPO, '..');
 
-const SIBLING_SRCS = ['phlix-ui', 'phlix-tizen-client', 'phlix-console-client'].map(
-  (r) => join(ESTATE, r, 'src'),
-);
+// The gate roster as this test transcribes it (S-tokens-020, finding
+// tokens-034: the prospective plugin-theme blind spot — the eleven theme
+// checkouts ship payloads the purely syntactic server-side
+// ThemeTokenValidator never value-checks, so this gate's roster is the
+// estate's only scan over their src/). Pinned against the script's own
+// CONSUMERS const below — anti-tautology, same shape as the DEFERRED
+// roster pin.
+const JS_CONSUMERS = ['phlix-ui', 'phlix-tizen-client', 'phlix-console-client'];
+const THEME_CONSUMERS = [
+  'phlix-plugin-arctic-jade-theme',
+  'phlix-plugin-emerald-abyss-theme',
+  'phlix-plugin-jade-theme',
+  'phlix-plugin-mystic-jade-theme',
+  'phlix-plugin-obsidian-flame-theme',
+  'phlix-plugin-phantom-mint-theme',
+  'phlix-plugin-phantom-violet-theme',
+  'phlix-plugin-sample-theme',
+  'phlix-plugin-spectral-dusk-theme',
+  'phlix-plugin-void-bloom-theme',
+  'phlix-plugin-volcanic-ember-theme',
+];
+const CONSUMER_REPOS = [...JS_CONSUMERS, ...THEME_CONSUMERS];
+
+const SIBLING_SRCS = CONSUMER_REPOS.map((r) => join(ESTATE, r, 'src'));
 const SIBLINGS_PRESENT = SIBLING_SRCS.every(existsSync);
 
 // Transcribed from the 2026-12-11 measured run against the real trees at
@@ -90,10 +112,27 @@ const DEFERRED_ROSTER = [
 // undefined/deferred/new per consumer, measured at the same time (the same
 // 2026-12-11 rotation: phlix-ui 21/21/0 → 18/18/0 as its follow-up rows
 // landed; tizen and console unchanged).
+// S-tokens-020 roster addition: the eleven plugin-theme trees join the pin
+// table, measured CLEAN at the join (2026-12-23): zero bare var() uses in
+// their src/ at all — every var(--x) mention there is PHP comment prose,
+// stripped by the comment law — so the addition lands with an empty delta,
+// no roster entries and no deferrals. A planted dead name in a theme
+// payload reddens here and forces a deliberate same-commit re-bless.
 const REAL_FACTS = {
   'phlix-ui': { undefined: '18', deferred: '18', new: '0' },
   'phlix-tizen-client': { undefined: '0', deferred: '0', new: '0' },
   'phlix-console-client': { undefined: '0', deferred: '0', new: '0' },
+  'phlix-plugin-arctic-jade-theme': { undefined: '0', deferred: '0', new: '0' },
+  'phlix-plugin-emerald-abyss-theme': { undefined: '0', deferred: '0', new: '0' },
+  'phlix-plugin-jade-theme': { undefined: '0', deferred: '0', new: '0' },
+  'phlix-plugin-mystic-jade-theme': { undefined: '0', deferred: '0', new: '0' },
+  'phlix-plugin-obsidian-flame-theme': { undefined: '0', deferred: '0', new: '0' },
+  'phlix-plugin-phantom-mint-theme': { undefined: '0', deferred: '0', new: '0' },
+  'phlix-plugin-phantom-violet-theme': { undefined: '0', deferred: '0', new: '0' },
+  'phlix-plugin-sample-theme': { undefined: '0', deferred: '0', new: '0' },
+  'phlix-plugin-spectral-dusk-theme': { undefined: '0', deferred: '0', new: '0' },
+  'phlix-plugin-void-bloom-theme': { undefined: '0', deferred: '0', new: '0' },
+  'phlix-plugin-volcanic-ember-theme': { undefined: '0', deferred: '0', new: '0' },
 };
 
 function runGate(args, gate = GATE) {
@@ -185,6 +224,20 @@ describe('consumer-reference gate — real sibling trees', () => {
     }
   });
 
+  it('roster-shape pin: CONSUMERS is the three JS consumers plus all eleven plugin themes (S-tokens-020)', () => {
+    // Textual pin on the script source (the file runs main() on load, so its
+    // consts are never importable) — anti-tautology against the transcription
+    // above: dropping a theme from the gate's roster reddens here even on a
+    // bare clone without the sibling checkouts.
+    const src = readFileSync(GATE, 'utf8');
+    const start = src.indexOf('const CONSUMERS = [');
+    expect(start).toBeGreaterThan(-1);
+    const roster = src.slice(start, src.indexOf('];', start));
+    const listed = [...roster.matchAll(/'(phlix-[A-Za-z0-9_-]+)'/g)].map((m) => m[1]);
+    expect(listed).toEqual(CONSUMER_REPOS);
+    expect(listed.filter((r) => r.startsWith('phlix-plugin-') && r.endsWith('-theme'))).toHaveLength(11);
+  });
+
   it.skipIf(!SIBLINGS_PRESENT)('has zero NEW-VIOLATION lines (tizen and console are clean)', () => {
     const { out } = runGate([]);
     expect(out.split('\n').filter((l) => l.startsWith('NEW-VIOLATION '))).toEqual([]);
@@ -223,10 +276,13 @@ describe('consumer-reference gate — scratch mechanics (mutation teeth)', () =>
     expect(resultLine(out, 'phlix-ui')).toMatchObject({ undefined: '0', new: '0', skipped: '0' });
     expect(resultLine(out, 'phlix-tizen-client').skipped).toBe('1');
     expect(resultLine(out, 'phlix-console-client').skipped).toBe('1');
+    expect(resultLine(out, 'phlix-plugin-sample-theme').skipped).toBe('1');
     const skips = out.split('\n').filter((l) => l.startsWith('SKIP-SAFE '));
-    expect(skips.map((l) => l.split(' ')[1].replace(':', '')).sort()).toEqual(['phlix-console-client', 'phlix-tizen-client']);
+    expect(skips.map((l) => l.split(' ')[1].replace(':', '')).sort()).toEqual(
+      CONSUMER_REPOS.filter((r) => r !== 'phlix-ui').sort(),
+    );
     expect(skips.every((l) => l.includes('NOT verified'))).toBe(true);
-    expect(facts(out.split('\n').find((l) => l.startsWith('SUMMARY ')))['skipped-repos']).toBe('2');
+    expect(facts(out.split('\n').find((l) => l.startsWith('SUMMARY ')))['skipped-repos']).toBe('13');
   });
 
   it('reddens on a planted bare undefined var in a scratch consumer copy', () => {

@@ -598,8 +598,12 @@ next re-pin.
 `node scripts/check-consumer-refs.mjs` — the executable half of phlix-tokens-003:
 every `var(--x)` **without a fallback** in the web consumers' source must
 resolve to a real custom property. It walks `src/` of `phlix-ui`,
-`phlix-tizen-client` and `phlix-console-client` (sibling checkouts of this
-repo), extracts every bare `var(--name)` use — fallback forms like
+`phlix-tizen-client`, `phlix-console-client` and the eleven
+`phlix-plugin-*-theme` checkouts (the themes joined the roster at
+S-tokens-020, finding tokens-034: their payloads reach the purely
+syntactic server-side `ThemeTokenValidator`, so this gate is the estate's
+only value scan over them; measured clean at the join — zero bare uses),
+extracts every bare `var(--name)` use — fallback forms like
 `var(--x, #fff)` never count — subtracts each consumer's own local
 definitions (CSS declarations, quoted style keys, `setProperty`), and
 resolves the remainder against the 144 canonical names in

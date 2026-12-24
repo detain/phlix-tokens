@@ -2,11 +2,13 @@
  * @copyright 2026 Joe Huss <detain@interserver.net>
  */
 
-// Consumer-reference gate (S-tokens-14, finding phlix-tokens-003).
+// Consumer-reference gate (S-tokens-14, finding phlix-tokens-003; plugin
+// theme roster joined by S-tokens-020, finding tokens-034).
 //
-// Every `var(--x)` WITHOUT a fallback expression in the three CSS-bearing
+// Every `var(--x)` WITHOUT a fallback expression in the CSS-bearing
 // consumer sources — phlix-ui/src, phlix-tizen-client/src,
-// phlix-console-client/src — must resolve to a name the package defines
+// phlix-console-client/src, plus the src/ trees of the eleven
+// phlix-plugin-*-theme checkouts — must resolve to a name the package defines
 // (dist/tokens.json, all custom-property keys at any depth) or to a token
 // the consumer defines locally (CSS declaration `--x:`, inline-style object
 // key `'--x':`, or Element.style.setProperty('--x', ...)). A bare reference
@@ -100,7 +102,30 @@ export const EXPECTED_DEFERRED = [
   ['--transition-normal', 2, '2027-03-31'],
 ];
 
-const CONSUMERS = ['phlix-ui', 'phlix-tizen-client', 'phlix-console-client'];
+// S-tokens-020 (finding tokens-034): the eleven prospective plugin-theme
+// trees joined the roster. They ship theme payloads from PHP, so a future
+// no-fallback var(--x) in their src/ is exactly the silent dead-CSS class
+// this gate kills — today the server-side ThemeTokenValidator is purely
+// syntactic, so the gate roster is the estate's only value check for them.
+// Measured clean at landing: zero bare uses (every var(--x) mention in
+// their src/ is comment prose, stripped by the comment law below), so the
+// addition lands with an empty delta — no roster entries, no deferrals.
+const CONSUMERS = [
+  'phlix-ui',
+  'phlix-tizen-client',
+  'phlix-console-client',
+  'phlix-plugin-arctic-jade-theme',
+  'phlix-plugin-emerald-abyss-theme',
+  'phlix-plugin-jade-theme',
+  'phlix-plugin-mystic-jade-theme',
+  'phlix-plugin-obsidian-flame-theme',
+  'phlix-plugin-phantom-mint-theme',
+  'phlix-plugin-phantom-violet-theme',
+  'phlix-plugin-sample-theme',
+  'phlix-plugin-spectral-dusk-theme',
+  'phlix-plugin-void-bloom-theme',
+  'phlix-plugin-volcanic-ember-theme',
+];
 
 const SCAN_EXTENSIONS = new Set([
   '.css', '.scss', '.sass', '.less', '.styl', '.vue', '.svelte',
@@ -226,7 +251,7 @@ export function main(argv = process.argv.slice(2)) {
   const deferred = new Map(EXPECTED_DEFERRED.map(([name, , expires]) => [name, expires]));
 
   const lines = [];
-  lines.push('consumer-reference gate — no-fallback var(--x) in ui/tizen/console must resolve');
+  lines.push('consumer-reference gate — no-fallback var(--x) in ui/tizen/console/plugin-themes must resolve');
   lines.push(`root=${opts.root.split(sep).slice(-2).join(sep)} canonical-token-names=${canonicalSet.size} today=${today}`);
 
   let newViolations = 0;
