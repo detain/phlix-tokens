@@ -6,6 +6,30 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- (tokens-004 full cure, phlix-tokens::S-tokens-003) The generated TS stops
+  widening away its literal types. `renderTs` now emits
+  `export const tokens = {…} as const satisfies Tokens` and
+  `const FLAT_THEMES = {…} as const satisfies Record<ThemeName,
+  Record<string, string>>` — the widening annotations that made the trailing
+  `as const` dead decoration are gone, so a typo'd token key
+  (`tokens.base['--txet']`, `resolveTheme('daylight')['--controll-h']`) is a
+  compile error (measured TS2551, with the right key named) instead of a
+  `string`-typed `undefined`. `resolveTheme` is generic over the theme name
+  and hands back that theme's own literal map. The `Tokens` interface stays
+  the stable contract — `satisfies` checks the literals against it. Runtime
+  bytes are unchanged (the annotations and the new `as` cast are
+  type-level); only `src/tokens.generated.ts` and the published `dist/*.d.ts`
+  move. CONTRACT / cascade NOTE (the held-cure reason recorded at
+  TOK-S05): the literal types ship into `dist/*.d.ts` for every TS consumer —
+  ui/mobile re-vendor and the server byte-pins rotate with the next tag cut,
+  not mid-pin. In-repo fallout: eleven deliberate loose-Record index/read
+  sites in `test/tokens.test.ts` now bind an explicit `Record` view (runtime
+  behaviour unchanged, each site commented); the
+  `test/lib-tokens.test.mjs` renderTs guard pin is re-aimed from the
+  annotation-style PARTIAL form to the satisfies form (sanctioned rotation —
+  its own comment designated this step as the flip).
+
 ### Added
 - (tokens-029/tokens-033, package `files` += `CHANGELOG.md` —
   phlix-tokens::S-tokens-015) The release history now reaches tag-pinned

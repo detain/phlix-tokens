@@ -353,19 +353,21 @@ describe('renderTs', () => {
       themes: { nocturne: { '--bg': '#000' }, daylight: { '--bg': '#fff' }, midnight: { '--bg': '#111' } },
     };
     const ts = renderTs(data);
-    // phlix-tokens-004 PARTIAL: the interface now binds `Density` (union
-    // single-source ships with this step), but the const declarations stay
-    // annotation-style (`tokens: Tokens = … as const`). The narrowing cure
-    // (`as const satisfies Tokens`) is deliberately held: measured via
-    // `npx tsc --noEmit -p tsconfig.json`, it reddens six deliberate
-    // loose-Record membership probes in test/tokens.test.ts (:146, :210-213,
-    // :344) — a file outside this step's locks — and would ship narrow
-    // literal types into dist/*.d.ts for every TS consumer. See CHANGELOG
-    // (TOK-S05). Guard pin below so a future step flips both together, tests
-    // first.
-    expect(ts).toContain('export const tokens: Tokens');
-    expect(ts).not.toContain('satisfies');
-    expect(ts).toContain('const FLAT_THEMES: Record<ThemeName, Record<string, string>>');
+    // phlix-tokens-004 FULL cure (S-tokens-003): the widening annotations are
+    // gone. `tokens` is `as const satisfies Tokens` and FLAT_THEMES is
+    // `as const satisfies Record<ThemeName, Record<string, string>>`, so the
+    // literals carry literal key/value types (a typo'd token key is a compile
+    // error) while the `Tokens` interface stays the stable contract `satisfies`
+    // checks against. `resolveTheme` is generic over the theme name and hands
+    // back the theme's own literal map rather than `Record<string, string>`.
+    expect(ts).toContain('export const tokens = ');
+    expect(ts).toContain('as const satisfies Tokens;');
+    expect(ts).not.toContain('export const tokens: Tokens');
+    expect(ts).toContain(
+      'as const satisfies Record<ThemeName, Record<string, string>>;',
+    );
+    expect(ts).not.toContain('const FLAT_THEMES: Record<');
+    expect(ts).toContain('export function resolveTheme<N extends ThemeName>(name: N): (typeof FLAT_THEMES)[N]');
     expect(ts).toContain('export function resolveTheme');
     expect(ts).toContain('FLAT_THEMES');
   });

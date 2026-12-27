@@ -3,10 +3,10 @@
  * @copyright 2026 Joe Huss <detain@interserver.net>
  *
  * The single source of truth for theme tokens shared across web clients
- * (phlix-ui directly; windows and tizen via its bundle) and INTENDED for
- * non-CSS clients (React Native mobile, Roku) when they migrate — the JS/JSON
- * maps exist for exactly that adoption; mobile/Roku do not depend on this
- * package yet.
+ * (phlix-ui directly; windows and tizen via its bundle) and the React Native
+ * phlix-mobile-client (JS map), and INTENDED for the Roku adoption still
+ * outstanding — the JS/JSON maps exist for exactly that non-CSS adoption;
+ * Roku does not depend on this package yet.
  * Pure TypeScript: NO dependency on Vue / Pinia / vue-router.
  *
  *   Web:  import '@phlix/tokens/style.css';

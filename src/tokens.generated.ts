@@ -16,7 +16,7 @@ export interface Tokens {
   typography: Record<string, string>;
 }
 
-export const tokens: Tokens = {
+export const tokens = {
   "base": {
     "--amber-50": "#fff8ec",
     "--amber-100": "#ffedcc",
@@ -497,10 +497,10 @@ export const tokens: Tokens = {
     "--leading-normal": "1.55",
     "--leading-relaxed": "1.7"
   }
-} as const;
+} as const satisfies Tokens;
 
 /** Flat resolved custom-property map per theme (base vars ∪ theme overrides). */
-const FLAT_THEMES: Record<ThemeName, Record<string, string>> = {
+const FLAT_THEMES = {
   "nocturne": {
     "--amber-50": "#fff8ec",
     "--amber-100": "#ffedcc",
@@ -939,18 +939,23 @@ const FLAT_THEMES: Record<ThemeName, Record<string, string>> = {
     "--leading-normal": "1.55",
     "--leading-relaxed": "1.7"
   }
-} as const;
+} as const satisfies Record<ThemeName, Record<string, string>>;
 
 /**
  * Flat resolved token map for a theme — concrete values (var() refs resolved),
  * for React Native / Roku / any non-CSS consumer. clamp()/rgba() strings are
  * preserved as-is.
  *
+ * Keys and values are LITERAL types (phlix-tokens-004): the returned map's
+ * key set is the theme's own custom properties, so a typo'd key is a compile
+ * error instead of a `string`-typed `undefined`. Read it as a
+ * `Record<string, string>` when you need to index it dynamically.
+ *
  * Density: the map carries the COMFORTABLE density values (`--control-h`,
  * `--control-pad-x`, …), because density.css folds `comfortable` into `:root`.
  * There is no density parameter; for compact, spread the variant over it:
  *   `{ ...resolveTheme(name), ...tokens.density.compact }`
  */
-export function resolveTheme(name: ThemeName): Record<string, string> {
-  return { ...FLAT_THEMES[name] };
+export function resolveTheme<N extends ThemeName>(name: N): (typeof FLAT_THEMES)[N] {
+  return { ...FLAT_THEMES[name] } as (typeof FLAT_THEMES)[N];
 }

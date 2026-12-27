@@ -150,7 +150,7 @@ describe('themes metadata', () => {
 
 describe('resolveTheme', () => {
   it('leaves no unresolved var() anywhere in tokens.base', () => {
-    const base = tokens.base;
+    const base: Record<string, string> = tokens.base;
     const keys = Object.keys(base);
     expect(keys.length).toBeGreaterThan(0);
     for (const key of keys) {
@@ -160,7 +160,10 @@ describe('resolveTheme', () => {
 
   for (const t of THEMES) {
     it(`resolves --bg/--accent/--text to concrete (non-var) values for ${t}`, () => {
-      const m = resolveTheme(t);
+      // Widened view: the key loop below indexes with plain strings. The
+      // literal artifact types (S-tokens-003) reject that on purpose; the
+      // probe's value here is runtime, so it reads through Record.
+      const m: Record<string, string> = resolveTheme(t);
       for (const key of ['--bg', '--accent', '--text']) {
         expect(m[key]).toBeTruthy();
         expect(m[key]).not.toContain('var(');
@@ -168,7 +171,7 @@ describe('resolveTheme', () => {
     });
 
     it(`leaves no unresolved var() in any resolved value for ${t}`, () => {
-      const m = resolveTheme(t);
+      const m: Record<string, string> = resolveTheme(t);
       const keys = Object.keys(m);
       expect(keys.length).toBeGreaterThan(0);
       for (const key of keys) {
@@ -196,7 +199,10 @@ describe('resolveTheme', () => {
   });
 
   it('returns a fresh copy each call (no shared mutation)', () => {
-    const a = resolveTheme('nocturne');
+    // Widened view: this probe WRITES, and the literal artifact type is
+    // readonly (S-tokens-003). resolveTheme's spread copy is mutable at
+    // runtime, which is what the test measures.
+    const a: Record<string, string> = resolveTheme('nocturne');
     a['--bg'] = 'MUTATED';
     expect(resolveTheme('nocturne')['--bg']).toBe('#0b0a08');
   });
@@ -217,11 +223,15 @@ describe('tokens object', () => {
       expect(value.startsWith('rgb'), `${key} should not be rgb/rgba`).toBe(false);
       expect(value.startsWith('hsl'), `${key} should not be hsl/hsla`).toBe(false);
     }
-    // the specific leaked keys are gone
-    expect(tokens.typography['--text-muted']).toBeUndefined();
-    expect(tokens.typography['--text-subtle']).toBeUndefined();
-    expect(tokens.typography['--text-faint']).toBeUndefined();
-    expect(tokens.typography['--text-on-accent']).toBeUndefined();
+    // the specific leaked keys are gone — probed through a widened view:
+    // these are DELIBERATE typo keys, and the literal artifact types shipped
+    // by S-tokens-003 now make them compile errors (the point of the step),
+    // so the runtime absence check reads the family as Record.
+    const leaked: Record<string, string | undefined> = tokens.typography;
+    expect(leaked['--text-muted']).toBeUndefined();
+    expect(leaked['--text-subtle']).toBeUndefined();
+    expect(leaked['--text-faint']).toBeUndefined();
+    expect(leaked['--text-on-accent']).toBeUndefined();
   });
 
   it('tokens.typography still contains the real type scale', () => {
@@ -439,10 +449,14 @@ describe('font family tokens', () => {
   });
 
   it('the exported tokens carry the exact family strings', () => {
+    // Widened views: EXPECTED's keys are plain strings, which the literal
+    // artifact types (S-tokens-003) no longer accept as indexers.
+    const typography: Record<string, string> = tokens.typography;
     for (const [key, value] of Object.entries(EXPECTED)) {
-      expect(tokens.typography[key], `tokens.typography[${key}]`).toBe(value);
+      expect(typography[key], `tokens.typography[${key}]`).toBe(value);
       for (const t of THEMES) {
-        expect(resolveTheme(t)[key], `resolveTheme('${t}')[${key}]`).toBe(value);
+        const flat: Record<string, string> = resolveTheme(t);
+        expect(flat[key], `resolveTheme('${t}')[${key}]`).toBe(value);
       }
     }
   });
@@ -943,7 +957,9 @@ describe('contrast', () => {
       // a missing token now types as undefined instead of lying about being a
       // string. contrastRatio() throws on an unparseable hex, so an absent
       // key still reddens the it() — the pin keeps its teeth.
-      const m = resolveTheme(t);
+      // Widened to Record (S-tokens-003): the loops below index with plain
+      // string rosters (surfaces, roles, fills), not literal keys.
+      const m: Record<string, string> = resolveTheme(t);
       const text = m['--text'] ?? '';
       const bg = m['--bg'] ?? '';
       const surface = m['--surface'] ?? '';
@@ -1063,7 +1079,8 @@ describe('contrast', () => {
     // 4.04/4.03/4.00/3.92 — every leg clears 3.0; tightest margin 0.25
     // (nocturne's rgba(245, 165, 36, 0.55) ring on --surface-3).
     for (const theme of THEMES) {
-      const m = resolveTheme(theme);
+      // Widened (S-tokens-003): the key loop below indexes with plain strings.
+      const m: Record<string, string> = resolveTheme(theme);
       for (const key of ['--bg', '--surface', '--surface-2', '--surface-3']) {
         expect(
           contrastRatio(compositeOver(m['--accent-ring'] ?? '', m[key] ?? ''), m[key] ?? ''),
@@ -1441,7 +1458,8 @@ describe('alias table (S-tokens-13 / phlix-tokens-034)', () => {
 	it.each(THEMES)(
 		'resolveTheme(%s) resolves both near-miss aliases to their concrete canonical hex',
 		(theme) => {
-			const resolved = resolveTheme(theme);
+			// Widened (S-tokens-003): NEAR_MISS aliases are plain strings.
+			const resolved: Record<string, string> = resolveTheme(theme);
 			for (const [alias, canonical] of NEAR_MISS) {
 				expect(resolved[alias], `${theme}: ${alias} missing`).toBeDefined();
 				expect(resolved[alias]).toBe(resolved[canonical]);
@@ -1499,7 +1517,9 @@ describe('alias table (S-tokens-13 / phlix-tokens-034)', () => {
 	it.each(THEMES)(
 		'resolveTheme(%s) carries every DOCUMENTED_KEEP name defined and concrete (deletion trips here)',
 		(theme) => {
-			const resolved = resolveTheme(theme);
+			// Widened (S-tokens-003): the roster names are plain strings, and
+			// this pin deliberately probes for ABSENT keys at runtime.
+			const resolved: Record<string, string | undefined> = resolveTheme(theme);
 			const missing = DOCUMENTED_KEEP.filter(([name]) => resolved[name] === undefined).map(([name]) => name);
 			expect(missing, `pruned without re-bless: ${missing.join(' | ')}`).toEqual([]);
 			const leaked = DOCUMENTED_KEEP.filter(([name]) => String(resolved[name]).includes('var(')).map(([name]) => name);
