@@ -6,6 +6,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- (tokens-029/tokens-033, package `files` += `CHANGELOG.md` —
+  phlix-tokens::S-tokens-015) The release history now reaches tag-pinned
+  consumers: `npm pack --dry-run` lists `CHANGELOG.md` alongside the
+  npm auto-included `LICENSE`/`README.md`. Additive tarball content only —
+  zero moved bytes on existing members (verified against the pre-change
+  pack listing; re-verify at the next cut). The same step documents
+  `src/css` in the README cascade as the shipped consumer-test fs-fallback
+  surface (phlix-ui `Modal.test.ts` reads it when `./css/*` subpath
+  resolution fails) — converging that fallback onto `./css/*` and dropping
+  `src/css` from `files` stays explicitly deferred to a coordinated ui
+  wave.
+
 ## [0.2.4] - 2026-12-11
 
 ### Changed

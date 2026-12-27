@@ -25,7 +25,8 @@
   "files": [
     "dist",
     "src/css",
-    "docs"
+    "docs",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "generate": "node scripts/generate-tokens.mjs",

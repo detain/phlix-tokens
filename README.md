@@ -544,7 +544,12 @@ bytes, so a CSS edit is only half the change. The surfaces, in custody order:
 
 - `src/css/*.css` — the hand-edited source. Copied **verbatim** (comments
   included) into `dist/css/*.css` and inlined into `dist/style.css` by
-  `scripts/build-css.mjs`.
+  `scripts/build-css.mjs`. `src/css` also ships in the package `files` list as
+  a consumer-test fallback surface: when the `./css/*` subpath fails to
+  resolve, consumer tests fs-reach into the package dir (e.g. phlix-ui
+  `Modal.test.ts` reads `dirname(@phlix/tokens/package.json)/src/css/colors.css`)
+  — do not drop it from `files` until those fallbacks converge onto `./css/*`
+  (deferred to a coordinated ui wave).
 - `src/tokens.generated.{ts,json}` — generated from `src/css` by
   `npm run generate`; CI fails if committed copies are stale.
 - `dist/` — the committed build output (`style.css`, `css/*`, `tokens.json`,
