@@ -16,7 +16,24 @@ export interface Tokens {
   typography: Record<string, string>;
 }
 
-export const tokens = {
+/**
+ * Recursive runtime freeze (phlix-tokens-025). `as const` keeps mutation out
+ * of the TYPE system only; freezing here keeps it out of the RUNTIME too,
+ * parents AND nested maps alike, so no consumer can write through a shared
+ * reference and corrupt later readers of this module instance. The return
+ * type is T unchanged: the literal key/value types survive the wrapper.
+ */
+function deepFreeze<T extends object>(value: T): T {
+  Object.freeze(value);
+  for (const child of Object.values(value)) {
+    if (child !== null && typeof child === 'object') {
+      deepFreeze(child as object);
+    }
+  }
+  return value;
+}
+
+export const tokens = deepFreeze({
   "base": {
     "--amber-50": "#fff8ec",
     "--amber-100": "#ffedcc",
@@ -497,10 +514,10 @@ export const tokens = {
     "--leading-normal": "1.55",
     "--leading-relaxed": "1.7"
   }
-} as const satisfies Tokens;
+} as const satisfies Tokens);
 
 /** Flat resolved custom-property map per theme (base vars ∪ theme overrides). */
-const FLAT_THEMES = {
+const FLAT_THEMES = deepFreeze({
   "nocturne": {
     "--amber-50": "#fff8ec",
     "--amber-100": "#ffedcc",
@@ -939,7 +956,7 @@ const FLAT_THEMES = {
     "--leading-normal": "1.55",
     "--leading-relaxed": "1.7"
   }
-} as const satisfies Record<ThemeName, Record<string, string>>;
+} as const satisfies Record<ThemeName, Record<string, string>>);
 
 /**
  * Flat resolved token map for a theme — concrete values (var() refs resolved),

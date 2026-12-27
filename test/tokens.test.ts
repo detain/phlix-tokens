@@ -290,6 +290,74 @@ describe('tokens object', () => {
 });
 
 // ---------------------------------------------------------------------------
+// S-tokens-009 / phlix-tokens-025 — the runtime freeze.
+//
+// `as const` (S-tokens-003) is a COMPILE-TIME promise only: the shipped object
+// stayed fully mutable at runtime, so one consumer writing
+// `tokens.shadow.nocturne['--x'] = 'y'` silently corrupted every LATER reader
+// of the shared module instance. The generator now wraps both emitted literals
+// in a recursive `deepFreeze()`, so the promise holds at runtime too.
+//
+// RED-AT-PARENT: every `isFrozen` leg below is false against the pre-fix
+// artifact (the parent mutation succeeds) and true at this tip, where the tip
+// maps are frozen as well as the root — a shallow `Object.freeze(tokens)` would
+// leave `tokens.shadow` and each theme ladder writable and still pass a
+// root-only check. The write-through leg measures the consequence the finding
+// names, not just the flag.
+// ---------------------------------------------------------------------------
+describe('runtime freeze (S-tokens-009 / phlix-tokens-025)', () => {
+  it('the root map AND every nested map are frozen (parents and tips)', () => {
+    expect(Object.isFrozen(tokens), 'tokens root').toBe(true);
+    expect(Object.isFrozen(tokens.base), 'tokens.base').toBe(true);
+    for (const t of THEMES) {
+      expect(Object.isFrozen(tokens[t]), `tokens.${t}`).toBe(true);
+      // the tip of the two-level ladder is the exact key the finding probes
+      expect(Object.isFrozen(tokens.shadow[t]), `tokens.shadow.${t}`).toBe(true);
+    }
+    expect(Object.isFrozen(tokens.shadow), 'tokens.shadow').toBe(true);
+    expect(Object.isFrozen(tokens.density), 'tokens.density').toBe(true);
+    for (const f of ['spacing', 'radius', 'motion', 'typography'] as const) {
+      expect(Object.isFrozen(tokens[f]), `tokens.${f}`).toBe(true);
+    }
+    for (const d of DENSITIES) {
+      expect(Object.isFrozen(tokens.density[d]), `tokens.density.${d}`).toBe(true);
+    }
+  });
+
+  it('a write through tokens.shadow.nocturne cannot corrupt later readers', () => {
+    // The finding's own probe. Vitest loads this file as strict-mode ESM, so the
+    // assignment throws; a sloppy-mode consumer's write is a silent no-op
+    // instead. Either way the shared bytes survive, which is what acceptance
+    // actually requires — the freeze must not depend on the consumer's mode.
+    const ladder: Record<string, string | undefined> = tokens.shadow.nocturne;
+    const before = ladder['--shadow-2'];
+    let threw = false;
+    try {
+      (tokens.shadow.nocturne as Record<string, string>)['--x'] = 'y';
+    } catch {
+      threw = true;
+    }
+    expect(threw, 'a strict-mode write on a frozen map must throw').toBe(true);
+    expect(ladder['--x'], 'the injected key leaked into the shared ladder').toBeUndefined();
+    expect(ladder['--shadow-2'], 'an existing value moved').toBe(before);
+    // and a later reader still sees the pristine artifact
+    expect(tokens.shadow.nocturne['--shadow-2']).toBe('0 4px 14px rgba(0, 0, 0, 0.48)');
+  });
+
+  it('resolveTheme still hands out a MUTABLE fresh copy (freeze is not over-reach)', () => {
+    // The documented consumer pattern is
+    // `{ ...resolveTheme(name), ...tokens.density.compact }` — per-consumer
+    // mutation of the COPY stays legal. Only the shared module literals freeze;
+    // widening the freeze to resolveTheme's return would break the overlay idiom.
+    const copy: Record<string, string> = resolveTheme('nocturne');
+    expect(Object.isFrozen(copy), 'resolveTheme copy must stay writable').toBe(false);
+    copy['--bg'] = 'MUTATED';
+    expect(resolveTheme('nocturne')['--bg']).toBe('#0b0a08');
+    expect(tokens.nocturne['--bg']).toBe('#0b0a08');
+  });
+});
+
+// ---------------------------------------------------------------------------
 // S-tokens-09 / phlix-tokens-005 — FULL regeneration-drift pin.
 //
 // The guard this replaces SAMPLED the generated json: three keys against the

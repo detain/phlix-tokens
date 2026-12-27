@@ -360,13 +360,25 @@ describe('renderTs', () => {
     // error) while the `Tokens` interface stays the stable contract `satisfies`
     // checks against. `resolveTheme` is generic over the theme name and hands
     // back the theme's own literal map rather than `Record<string, string>`.
-    expect(ts).toContain('export const tokens = ');
-    expect(ts).toContain('as const satisfies Tokens;');
+    // S-tokens-009 (phlix-tokens-025): both literals now ride a recursive
+    // deepFreeze() wrapper — `as const` alone is compile-time only, so the
+    // shipped object was mutable at runtime and one consumer's write could
+    // silently corrupt every later reader. The emitted line is
+    // `deepFreeze({…} as const satisfies Tokens)`, so the shape pins check
+    // the wrapper AND the inner satisfies clause (the literal-type promise
+    // from S-tokens-003 stays inside it).
+    expect(ts).toContain('export const tokens = deepFreeze(');
+    expect(ts).toContain('as const satisfies Tokens);');
     expect(ts).not.toContain('export const tokens: Tokens');
     expect(ts).toContain(
-      'as const satisfies Record<ThemeName, Record<string, string>>;',
+      'as const satisfies Record<ThemeName, Record<string, string>>);',
     );
     expect(ts).not.toContain('const FLAT_THEMES: Record<');
+    expect(ts).toContain('function deepFreeze<T extends object>(value: T): T {');
+    expect(ts).toContain('Object.freeze(value);');
+    // the wrapper recurses into nested maps — a shallow freeze of the root
+    // would leave every theme/family map writable (the red-at-parent half)
+    expect(ts).toContain('deepFreeze(child as object);');
     expect(ts).toContain('export function resolveTheme<N extends ThemeName>(name: N): (typeof FLAT_THEMES)[N]');
     expect(ts).toContain('export function resolveTheme');
     expect(ts).toContain('FLAT_THEMES');

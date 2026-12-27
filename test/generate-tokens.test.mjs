@@ -232,6 +232,42 @@ describe('generate-tokens CLI — invocation through a symlink', () => {
   });
 });
 
+describe('generate-tokens CLI — output is deterministic across runs (S-tokens-009)', () => {
+  // S-tokens-009 (phlix-tokens-025) added a runtime `deepFreeze()` wrapper to the
+  // emitted TS literals, so the acceptance bar names byte-stability twice over:
+  // the freeze must not smuggle in any run-dependent ordering (frozen-object key
+  // iteration, `Object.values`, module-init side effects). Two full CLI runs over
+  // the SAME real src/css into two scratch trees must land on identical bytes for
+  // both artifacts — the property CI's `git diff --exit-code` gate leans on,
+  // measured inside the battery instead of only in the pipeline.
+  it('two independent runs render byte-identical artifacts', () => {
+    const a = makeScratch();
+    const b = makeScratch();
+    expect(run(join(a, 'scripts', 'generate-tokens.mjs')).status).toBe(0);
+    expect(run(join(b, 'scripts', 'generate-tokens.mjs')).status).toBe(0);
+
+    expect(readFileSync(tsOut(b), 'utf8')).toBe(readFileSync(tsOut(a), 'utf8'));
+    expect(readFileSync(jsonOut(b), 'utf8')).toBe(readFileSync(jsonOut(a), 'utf8'));
+    // Non-vacuity: the bytes compared are a real artifact carrying the freeze
+    // wrapper, not two empty files.
+    const ts = readFileSync(tsOut(a), 'utf8');
+    expect(ts.length).toBeGreaterThan(1000);
+    expect(ts).toContain('function deepFreeze');
+    expect(ts).toContain('export const tokens = deepFreeze(');
+  });
+
+  it('a second run over the same tree rewrites the same bytes (no drift-on-rerun)', () => {
+    const root = makeScratch();
+    expect(run(join(root, 'scripts', 'generate-tokens.mjs')).status).toBe(0);
+    const firstTs = readFileSync(tsOut(root), 'utf8');
+    const firstJson = readFileSync(jsonOut(root), 'utf8');
+
+    expect(run(join(root, 'scripts', 'generate-tokens.mjs')).status).toBe(0);
+    expect(readFileSync(tsOut(root), 'utf8')).toBe(firstTs);
+    expect(readFileSync(jsonOut(root), 'utf8')).toBe(firstJson);
+  });
+});
+
 describe("generate-tokens CLI — CI's up-to-date gate must be able to fail", () => {
   // REGRESSION — this is the CI hole itself, encoded. CI does
   // `npm run generate` then `git diff --exit-code` on the committed artifacts.

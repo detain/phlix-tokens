@@ -1,5 +1,10 @@
 // src/tokens.generated.ts
-var e = {
+function e(t) {
+	Object.freeze(t);
+	for (let n of Object.values(t)) typeof n == "object" && n && e(n);
+	return t;
+}
+var t = e({
 	base: {
 		"--amber-50": "#fff8ec",
 		"--amber-100": "#ffedcc",
@@ -480,7 +485,7 @@ var e = {
 		"--leading-normal": "1.55",
 		"--leading-relaxed": "1.7"
 	}
-}, t = {
+}), n = e({
 	nocturne: {
 		"--amber-50": "#fff8ec",
 		"--amber-100": "#ffedcc",
@@ -919,12 +924,12 @@ var e = {
 		"--leading-normal": "1.55",
 		"--leading-relaxed": "1.7"
 	}
-};
-function n(e) {
-	return { ...t[e] };
+});
+function r(e) {
+	return { ...n[e] };
 }
 // src/accent.ts
-function r(e) {
+function i(e) {
 	let t = e.trim().replace(/^#/, "");
 	return t.length === 3 && (t = t.split("").map((e) => e + e).join("")), /^[0-9a-fA-F]{6}$/.test(t) ? {
 		r: parseInt(t.slice(0, 2), 16),
@@ -932,34 +937,34 @@ function r(e) {
 		b: parseInt(t.slice(4, 6), 16)
 	} : null;
 }
-var i = (e) => Math.max(0, Math.min(255, Math.round(e))), a = ({ r: e, g: t, b: n }) => "#" + [
+var a = (e) => Math.max(0, Math.min(255, Math.round(e))), o = ({ r: e, g: t, b: n }) => "#" + [
 	e,
 	t,
 	n
-].map((e) => i(e).toString(16).padStart(2, "0")).join("");
-function o(e, t) {
+].map((e) => a(e).toString(16).padStart(2, "0")).join("");
+function s(e, t) {
 	return {
 		r: e.r + (255 - e.r) * t,
 		g: e.g + (255 - e.g) * t,
 		b: e.b + (255 - e.b) * t
 	};
 }
-function s(e, t) {
+function c(e, t) {
 	return {
 		r: e.r * (1 - t),
 		g: e.g * (1 - t),
 		b: e.b * (1 - t)
 	};
 }
-var c = ({ r: e, g: t, b: n }, r) => `rgba(${i(e)}, ${i(t)}, ${i(n)}, ${r})`;
-function l({ r: e, g: t, b: n }) {
+var l = ({ r: e, g: t, b: n }, r) => `rgba(${a(e)}, ${a(t)}, ${a(n)}, ${r})`;
+function u({ r: e, g: t, b: n }) {
 	let r = (e) => {
 		let t = e / 255;
 		return t <= .03928 ? t / 12.92 : ((t + .055) / 1.055) ** 2.4;
 	};
 	return .2126 * r(e) + .7152 * r(t) + .0722 * r(n);
 }
-var u = "#2a1804", d = "#fff8ec", f = [
+var d = "#2a1804", f = "#fff8ec", p = [
 	"--accent",
 	"--accent-hover",
 	"--accent-active",
@@ -967,68 +972,68 @@ var u = "#2a1804", d = "#fff8ec", f = [
 	"--accent-ring",
 	"--accent-text",
 	"--accent-contrast"
-], p = "#e8dcc6", m = 4.5, h = 25;
-function g(e, t) {
-	let n = l(e), r = l(t);
+], m = "#e8dcc6", h = 4.5, g = 25;
+function _(e, t) {
+	let n = u(e), r = u(t);
 	return (Math.max(n, r) + .05) / (Math.min(n, r) + .05);
 }
-var _ = "#ffffff", v = "#000000";
-function y(e) {
-	let t = r(u), n = r(d);
+var v = "#ffffff", y = "#000000";
+function b(e) {
+	let t = i(d), n = i(f);
 	if (!t || !n) throw Error("ACCENT_INK_DARK/ACCENT_INK_LIGHT must be parseable hex — this is a source bug");
-	let i = g(e, t), a = g(e, n);
-	return i >= m || a >= m ? i >= a ? u : d : g(e, {
+	let r = _(e, t), a = _(e, n);
+	return r >= h || a >= h ? r >= a ? d : f : _(e, {
 		r: 255,
 		g: 255,
 		b: 255
-	}) >= g(e, {
+	}) >= _(e, {
 		r: 0,
 		g: 0,
 		b: 0
-	}) ? _ : v;
+	}) ? v : y;
 }
-function b(e) {
-	let t = r(p);
+function x(e) {
+	let t = i(m);
 	if (!t) throw Error("LIGHT_TEXT_REFERENCE must be a parseable hex — this is a source bug");
-	let n = { ...e }, i = 0;
-	for (; g(n, t) < m;) {
-		if (i >= h) throw Error(`accent-text could not clear AA within ${h} passes`);
-		n = s(n, .1), i++;
+	let n = { ...e }, r = 0;
+	for (; _(n, t) < h;) {
+		if (r >= g) throw Error(`accent-text could not clear AA within ${g} passes`);
+		n = c(n, .1), r++;
 	}
 	return n;
 }
-function x(e, t = "dark") {
-	let n = r(e);
+function S(e, t = "dark") {
+	let n = i(e);
 	if (!n) return null;
-	let i = y(n);
+	let r = b(n);
 	return {
-		"--accent": a(n),
-		"--accent-hover": a(o(n, .12)),
-		"--accent-active": a(s(n, .12)),
-		"--accent-soft": c(n, .14),
-		"--accent-ring": c(n, .55),
-		"--accent-text": a(t === "light" ? b(n) : n),
-		"--accent-contrast": i
+		"--accent": o(n),
+		"--accent-hover": o(s(n, .12)),
+		"--accent-active": o(c(n, .12)),
+		"--accent-soft": l(n, .14),
+		"--accent-ring": l(n, .55),
+		"--accent-text": o(t === "light" ? x(n) : n),
+		"--accent-contrast": r
 	};
 }
 // src/themes.ts
-var S = [
+var C = [
 	"nocturne",
 	"daylight",
 	"midnight"
-], C = ["comfortable", "compact"], w = {
+], w = ["comfortable", "compact"], T = {
 	nocturne: "dark",
 	daylight: "light",
 	midnight: "dark"
-}, T = "nocturne", E = "comfortable", D = "data-theme", O = "data-density", k = "data-reduced-motion";
-function A(e, t) {
+}, E = "nocturne", D = "comfortable", O = "data-theme", k = "data-density", A = "data-reduced-motion";
+function j(e, t) {
 	let n = e ?? (typeof document < "u" ? document.documentElement : null);
 	if (!n) return;
-	n.setAttribute(D, t.theme), n.setAttribute(O, t.density), t.reducedMotion ? n.setAttribute(k, "true") : n.removeAttribute(k);
-	let r = t.accent ? x(t.accent, w[t.theme]) : null;
+	n.setAttribute(O, t.theme), n.setAttribute(k, t.density), t.reducedMotion ? n.setAttribute(A, "true") : n.removeAttribute(A);
+	let r = t.accent ? S(t.accent, T[t.theme]) : null;
 	if (r) for (let [e, t] of Object.entries(r)) n.style.setProperty(e, t);
-	else for (let e of f) n.style.removeProperty(e);
+	else for (let e of p) n.style.removeProperty(e);
 }
-export { u as ACCENT_INK_DARK, d as ACCENT_INK_LIGHT, f as ACCENT_KEYS, O as DATA_DENSITY, k as DATA_REDUCED_MOTION, D as DATA_THEME, E as DEFAULT_DENSITY, T as DEFAULT_THEME, C as DENSITIES, p as LIGHT_TEXT_REFERENCE, S as THEMES, w as THEME_SCHEMES, A as applyTokenAttributes, s as darken, x as deriveAccentVars, o as lighten, l as luminance, r as parseHex, n as resolveTheme, c as rgba, a as toHex, e as tokens };
+export { d as ACCENT_INK_DARK, f as ACCENT_INK_LIGHT, p as ACCENT_KEYS, k as DATA_DENSITY, A as DATA_REDUCED_MOTION, O as DATA_THEME, D as DEFAULT_DENSITY, E as DEFAULT_THEME, w as DENSITIES, m as LIGHT_TEXT_REFERENCE, C as THEMES, T as THEME_SCHEMES, j as applyTokenAttributes, c as darken, S as deriveAccentVars, s as lighten, u as luminance, i as parseHex, r as resolveTheme, l as rgba, o as toHex, t as tokens };
 
 //# sourceMappingURL=phlix-tokens.js.map
