@@ -89,6 +89,38 @@ function compositeOver(rgbaDecl: string, baseHex: string): string {
   return toHex({ r: a * r + (1 - a) * s.r, g: a * g + (1 - a) * s.g, b: a * b + (1 - a) * s.b });
 }
 
+/**
+ * The best WORST-case contrast ratio any ink can reach against a set of fills
+ * — the ceiling the phlix-tokens-001 sweep law is measured against, derived
+ * here independently of `src/accent.ts` so the test cannot ratify the
+ * implementation's own arithmetic. A fill's contrast against an ink depends on
+ * the ink only through its luminance, so with `a` = darkest fill luminance +
+ * 0.05 and `b` = lightest + 0.05, an ink of luminance x scores:
+ *   x ≤ darkest  -> a / (x + 0.05)   decreasing, best at x = 0 (black)  -> a/0.05
+ *   x ≥ lightest -> (x + 0.05) / b   increasing, best at x = 1 (white)  -> 1.05/b
+ *   between      -> min((x+0.05)/a, b/(x+0.05)), flat-topped where the two
+ *                   cross at x = sqrt(a*b) − 0.05, worth sqrt(b/a) there
+ * The mid-grey arm only outranks both extremes when the ramp spans an enormous
+ * luminance range (it needs b/a ≥ 20.25 with a near-black floor), which a
+ * ±12% hover/active step never produces — measured: 0 of the 668 straddling
+ * ramps in the sweep below are won by a grey. So `max()` of the live arms is
+ * the true optimum, and a ratio beneath 4.5 here is a proof that no ink of any
+ * colour could clear AA on that ramp — not a missed pick.
+ */
+function bestPossibleInkRatio(fills: string[]): number {
+  const lums = fills.map((f) => {
+    const rgb = parseHex(f);
+    if (!rgb) throw new Error(`unparseable fill in ramp: ${f}`);
+    return luminance(rgb);
+  });
+  const a = Math.min(...lums) + 0.05;
+  const b = Math.max(...lums) + 0.05;
+  const scores = [a / 0.05, 1.05 / b];
+  const split = Math.sqrt(a * b) - 0.05;
+  if (split >= 0 && split <= 1) scores.push(Math.sqrt(b / a));
+  return Math.max(...scores);
+}
+
 /** HSL (h degrees, s/l 0–1) to #rrggbb — input generator for the ink sweep. */
 function hslToHex(h: number, s: number, l: number): string {
   const a = s * Math.min(l, 1 - l);
@@ -579,21 +611,29 @@ describe('deriveAccentVars / accent helpers', () => {
     expect(vars['--accent-contrast']).toBe(ACCENT_INK_LIGHT);
   });
 
-  // phlix-tokens-001: the old `luminance > 0.45` cutoff disagreed with the
-  // curated inks' true equal-contrast crossover (accent luminance ≈ 0.197), so
-  // every mid-tone accent shipped a failing ink — exactly the state-level hues
-  // the accent picker exposes. The rule now compares both inks' real ratios and
-  // keeps the higher; when both curated inks fail AA (band L≈0.171–0.227), the
-  // #fff/#000 extremes take the text, again by measured ratio.
+  // phlix-tokens-001, first shape: the old `luminance > 0.45` cutoff disagreed
+  // with the curated inks' true equal-contrast crossover (accent luminance
+  // ≈ 0.197), so every mid-tone accent shipped a failing ink — exactly the
+  // state-level hues the accent picker exposes. The rule compares both inks'
+  // real ratios and keeps the higher; when both curated inks fail AA, the
+  // #fff/#000 extremes take the text. Second shape (this step): those ratios are
+  // now measured against the WHOLE derived ramp, not the resting fill — see the
+  // sweep below — which moved one golden in this roster (#ef5e57, disclosed).
   it('state-level hues take the higher-contrast curated ink; both-fail hues take an extreme', () => {
     const inkOf = (hex: string): string =>
       (deriveAccentVars(hex) as Record<string, string>)['--accent-contrast'] ?? '';
-    // Measured at authoring: old rule gave these the LIGHT ink at 2.04–3.10:1
-    // on their own fill; the dark ink measures 5.21–7.91:1 and wins.
-    for (const hex of ['#e8a33d', '#61c073', '#5aa9d6', '#ef5e57']) {
+    // Measured at authoring: the cutoff rule gave these the LIGHT ink at
+    // 2.04–3.10:1 on their own fill; the dark ink measures 5.89–7.91:1 worst-case
+    // across the ramp and wins.
+    for (const hex of ['#e8a33d', '#61c073', '#5aa9d6']) {
       expect(inkOf(hex), hex).toBe(ACCENT_INK_DARK);
       expect(contrastRatio(inkOf(hex), hex), hex).toBeGreaterThanOrEqual(4.5);
     }
+    // #ef5e57 is the one golden this step moved. Its dark ink measures 5.21:1 on
+    // the resting fill — AA — but only 4.13:1 on its own --accent-active
+    // (#d2534d), and black covers the whole ramp (6.41 / 7.31 / 5.08). The
+    // curated ink used to win on the fill the law never looked past.
+    expect(inkOf('#ef5e57')).toBe('#000000');
     // The README's own example: light ink 4.43, dark ink 3.64 — both fail AA,
     // so the fallback carries it; white (4.68) outranks black (4.49) here.
     expect(inkOf('#3366ff')).toBe('#ffffff');
@@ -605,22 +645,90 @@ describe('deriveAccentVars / accent helpers', () => {
     expect(inkOf(ACCENT_INK_DARK)).toBe(ACCENT_INK_LIGHT);
   });
 
-  // The whole claim as a sweep: EVERY hue on the wheel, at saturated, muted
-  // and near-neutral ramps, gets an --accent-contrast that measures AA (4.5)
-  // against its own fill — the property the cutoff rule violated.
-  it('hue sweep: every swept accent gets an AA-clearing ink (phlix-tokens-001)', () => {
+  /** The three fills deriveAccentVars lays its ink on, in contract order. */
+  function accentRamp(hex: string): [string, string, string] {
+    const v = deriveAccentVars(hex) as Record<string, string>;
+    return [v['--accent'] ?? '', v['--accent-hover'] ?? '', v['--accent-active'] ?? ''];
+  }
+
+  // The convicted class from the finding, named and measured. One hue is cured
+  // outright — its ramp now carries an ink AA on all three fills — and three sit
+  // in the straddling band the sweep proves no ink of ANY colour can cover; they
+  // keep the resting fill's AA and take the best worst-case the roster allows.
+  it('convicted mid-tones clear AA across the ramp or take its best-achievable ink (phlix-tokens-001)', () => {
+    const inkOf = (hex: string): string =>
+      (deriveAccentVars(hex) as Record<string, string>)['--accent-contrast'] ?? '';
+    // #8c8c8c shipped #2a1804: 5.07:1 at rest, 4.03:1 on its --accent-active.
+    // Black covers the whole ramp, so this one is a real cure, not a carve-out.
+    expect(inkOf('#8c8c8c')).toBe('#000000');
+    for (const fill of accentRamp('#8c8c8c')) {
+      expect(contrastRatio('#000000', fill), fill).toBeGreaterThanOrEqual(4.5);
+    }
+    // [hex, ink, resting, hover, active] — the last three are the ratios this
+    // step measured, pinned so a ramp-percentage edit shows up as a moved
+    // number rather than a silently weaker law.
+    for (const [hex, ink, resting, hover, active] of [
+      ['#3366ff', '#ffffff', 4.68, 3.87, 5.75],
+      ['#737373', '#ffffff', 4.74, 3.74, 5.83],
+      ['#777777', '#000000', 4.69, 5.85, 3.83],
+      ['#9f6060', '#ffffff', 4.87, 3.87, 5.98],
+    ] as const) {
+      const [fill, hoverFill, activeFill] = accentRamp(hex);
+      expect(inkOf(hex), hex).toBe(ink);
+      expect(contrastRatio(ink, fill), `${hex} resting`).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(ink, fill), `${hex} resting`).toBeCloseTo(resting, 2);
+      expect(contrastRatio(ink, hoverFill), `${hex} hover`).toBeCloseTo(hover, 2);
+      expect(contrastRatio(ink, activeFill), `${hex} active`).toBeCloseTo(active, 2);
+      expect(
+        bestPossibleInkRatio([fill, hoverFill, activeFill]),
+        `${hex} — the ramp is coverable, so the picker owes it an AA ink`,
+      ).toBeLessThan(4.5);
+    }
+  });
+
+  // The whole claim as a sweep: EVERY hue on the wheel, at saturated, muted and
+  // near-neutral ramps, gets an --accent-contrast that measures AA (4.5) against
+  // its own fill — the property the cutoff rule violated — AND, since the second
+  // shape of phlix-tokens-001, against the --accent-hover / --accent-active steps
+  // emitted beside it, which is the law the static CSS already pins for
+  // --text-on-accent on all three themes. The hover/active leg is asserted on
+  // every ramp where an AA ink EXISTS; `bestPossibleInkRatio` proves per combo
+  // when none can, and the counts below pin how many combos are in each class.
+  it('hue sweep: every swept accent gets an AA-clearing ink across its ramp (phlix-tokens-001)', () => {
+    const AA = 4.5;
     let extremesUsed = 0;
     let swept = 0;
+    let rampCovered = 0;
+    let rampStraddling = 0;
     for (let h = 0; h < 360; h += 5) {
       for (const s of [0, 0.25, 0.5, 0.75, 1]) {
         for (const l of [0.1, 0.2, 0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7, 0.8, 0.9]) {
           const hex = hslToHex(h, s, l);
           const vars = deriveAccentVars(hex) as Record<string, string>;
           const ink = vars['--accent-contrast'] ?? '';
-          expect(
-            contrastRatio(ink, hex),
-            `ink ${ink} on accent ${hex} (h=${h} s=${s} l=${l})`,
-          ).toBeGreaterThanOrEqual(4.5);
+          const where = `ink ${ink} on accent ${hex} (h=${h} s=${s} l=${l})`;
+          // The resting-fill law is unchanged and still holds universally.
+          expect(contrastRatio(ink, hex), `${where} — resting fill`).toBeGreaterThanOrEqual(AA);
+          const ramp = accentRamp(hex);
+          const worst = Math.min(...ramp.map((fill) => contrastRatio(ink, fill)));
+          if (bestPossibleInkRatio(ramp) >= AA) {
+            rampCovered++;
+            expect(worst, `${where} — whole ramp`).toBeGreaterThanOrEqual(AA);
+          } else {
+            // AA on all three fills is arithmetically out of reach here, so the
+            // picker keeps the law that IS satisfiable (the resting fill's AA)
+            // and takes the best worst-case among the inks that keep it — the
+            // same maximin recomputed here from the four candidate hexes, not
+            // from accent.ts's branch order.
+            rampStraddling++;
+            const allowed = [ACCENT_INK_DARK, ACCENT_INK_LIGHT, '#ffffff', '#000000'].filter(
+              (candidate) => contrastRatio(candidate, hex) >= AA,
+            );
+            const bestAchievable = Math.max(
+              ...allowed.map((candidate) => Math.min(...ramp.map((fill) => contrastRatio(candidate, fill)))),
+            );
+            expect(worst, `${where} — straddling ramp, best achievable`).toBeCloseTo(bestAchievable, 10);
+          }
           swept++;
           if (ink === '#ffffff' || ink === '#000000') extremesUsed++;
         }
@@ -631,6 +739,13 @@ describe('deriveAccentVars / accent helpers', () => {
     expect(extremesUsed).toBeGreaterThan(0);
     // The curated pair still covers the majority of the wheel.
     expect(extremesUsed).toBeLessThan(swept);
+    // 3,292 of the 3,960 swept ramps admit an ink AA on all three fills and every
+    // one of them gets one; the 668 straddlers are the arithmetic floor. Rotate
+    // these two numbers together with the ±12% ramp percentages in accent.ts —
+    // their sum must stay the swept count.
+    expect(rampCovered).toBe(3292);
+    expect(rampStraddling).toBe(668);
+    expect(rampCovered + rampStraddling).toBe(swept);
   });
 
   // B2 single-source-of-truth regression guard: the runtime accent-picker path

@@ -119,41 +119,76 @@ function contrastBetween(a: RGB, b: RGB): number {
 }
 
 /**
- * Readable-ink extremes used when both curated inks fail AA on a fill. At
- * least one of them always clears 4.5:1 — black fails only below accent
- * luminance 0.175 and white only above 0.183, disjoint bands — so the ink
- * `pickAccentInk` returns is always AA-safe.
+ * Readable-ink extremes used when both curated inks fail AA on the ramp. For
+ * any ONE fill at least one of them always clears 4.5:1 — black fails only
+ * below luminance 0.175 and white only above 0.183, disjoint bands — but a
+ * derived RAMP can straddle both bounds at once (its darkest step under
+ * black's floor, its lightest step over white's ceiling), and then NO ink of
+ * any luminance is AA on all three fills: the whole-ramp law is unmeetable
+ * arithmetic, not an unfinished pick. In that band `pickAccentInk` keeps the
+ * resting fill's AA (which the disjoint bands always make available from at
+ * least one extreme) and takes the higher worst case among the extremes that
+ * do; the split is asserted in test/tokens.test.ts, not just documented here.
  */
 const INK_FALLBACK_LIGHT = '#ffffff';
 const INK_FALLBACK_DARK = '#000000';
 
-/**
- * Pick the readable ink (text/icon color) for an accent fill: the curated ink
- * — `ACCENT_INK_DARK` / `ACCENT_INK_LIGHT`, the single source of truth shared
- * with colors.css `--accent-contrast` — that measures the HIGHER WCAG ratio
- * against the fill; when BOTH curated inks fail AA, the `#fff`/`#000`
- * extremes, again chosen by measured ratio (phlix-tokens-001: the old
- * `luminance > 0.45` cutoff sat far above the inks' true equal-contrast
- * crossover — accent luminance ≈ 0.197 — so mid-tone accents, exactly the
- * warning/success/info/error-level hues the accent picker exposes, shipped
- * inks measuring 2.04–3.10:1; the both-fail band L≈0.171–0.227, e.g. the
- * README's own #3366ff at 4.43/3.64, now falls back to an extreme).
- */
-function pickAccentInk(rgb: RGB): string {
-  const darkInk = parseHex(ACCENT_INK_DARK);
-  const lightInk = parseHex(ACCENT_INK_LIGHT);
-  if (!darkInk || !lightInk) {
-    throw new Error('ACCENT_INK_DARK/ACCENT_INK_LIGHT must be parseable hex — this is a source bug');
+/** Parse a hex this module emitted itself; unparseable output is a source bug. */
+function mustParse(hex: string): RGB {
+  const rgb = parseHex(hex);
+  if (!rgb) {
+    throw new Error(`${hex} must be a parseable hex — this is a source bug`);
   }
-  const darkRatio = contrastBetween(rgb, darkInk);
-  const lightRatio = contrastBetween(rgb, lightInk);
+  return rgb;
+}
+
+/**
+ * Pick the readable ink (text/icon color) for a derived accent RAMP — every
+ * fill the ink is actually laid on: the resting `--accent` (passed as `base`)
+ * plus the `--accent-hover` / `--accent-active` steps `deriveAccentVars` emits
+ * beside it. Each candidate ink is scored by its WORST ratio across those fills
+ * and the candidate whose worst case is highest wins: a curated ink
+ * (`ACCENT_INK_DARK` / `ACCENT_INK_LIGHT`, the single source of truth shared
+ * with colors.css `--accent-contrast`) whenever one of them clears AA on every
+ * fill, otherwise the `#fff`/`#000` extremes.
+ *
+ * phlix-tokens-001 (two shapes of the same defect): the ink was first chosen by
+ * a `luminance > 0.45` cutoff far above the inks' true equal-contrast crossover
+ * (≈0.197), then — after that was cured — by the higher ratio against the
+ * RESTING fill alone, while hover (lighten 12%) and active (darken 12%) shipped
+ * unmeasured. The static CSS law had already widened to the whole ramp
+ * (`--text-on-accent` is pinned on `--accent-hover` AND `--accent-active` for
+ * every theme in test/tokens.test.ts); the derived path was the exception, so
+ * mid-tone accents — exactly the warning/success/info/error hues the picker
+ * advertises — cleared AA at rest and fell below it the moment a pointer moved:
+ * #8c8c8c measured 5.07:1 on its fill and 4.03:1 on its own `--accent-active`,
+ * #9f6060 4.61:1 at rest and 3.66:1 on `--accent-hover`. The first now takes
+ * black (4.96:1 worst-case, AA on all three fills); the second sits in the
+ * straddle band, where 3.87:1 is the best any ink of any luminance can do.
+ */
+function pickAccentInk(base: RGB, ramp: RGB[]): string {
+  const darkInk = mustParse(ACCENT_INK_DARK);
+  const lightInk = mustParse(ACCENT_INK_LIGHT);
+  /** The lowest ratio an ink measures against any fill in the ramp. */
+  const worstOn = (ink: RGB): number => Math.min(...ramp.map((fill) => contrastBetween(fill, ink)));
+  const darkRatio = worstOn(darkInk);
+  const lightRatio = worstOn(lightInk);
   if (darkRatio >= WCAG_AA_TEXT || lightRatio >= WCAG_AA_TEXT) {
     return darkRatio >= lightRatio ? ACCENT_INK_DARK : ACCENT_INK_LIGHT;
   }
-  return contrastBetween(rgb, { r: 255, g: 255, b: 255 }) >=
-    contrastBetween(rgb, { r: 0, g: 0, b: 0 })
-    ? INK_FALLBACK_LIGHT
-    : INK_FALLBACK_DARK;
+  // Both curated inks fail the ramp. The extremes are next, but a whole-ramp AA
+  // is provably out of reach for a straddling ramp, so the tie-break keeps the
+  // law that IS still satisfiable — the resting fill's own AA — and only then
+  // compares worst cases. Black and white cannot both fail a single fill (their
+  // failure bands are disjoint), so at least one branch below is live.
+  const whiteRatio = worstOn({ r: 255, g: 255, b: 255 });
+  const blackRatio = worstOn({ r: 0, g: 0, b: 0 });
+  const whiteOnBase = contrastBetween(base, { r: 255, g: 255, b: 255 });
+  const blackOnBase = contrastBetween(base, { r: 0, g: 0, b: 0 });
+  if (whiteOnBase >= WCAG_AA_TEXT && blackOnBase >= WCAG_AA_TEXT) {
+    return whiteRatio >= blackRatio ? INK_FALLBACK_LIGHT : INK_FALLBACK_DARK;
+  }
+  return whiteOnBase >= WCAG_AA_TEXT ? INK_FALLBACK_LIGHT : INK_FALLBACK_DARK;
 }
 
 /**
@@ -198,11 +233,18 @@ export function deriveAccentVars(
 ): Record<string, string> | null {
   const rgb = parseHex(hex);
   if (!rgb) return null;
-  const contrast = pickAccentInk(rgb);
+  // tokens-001: the ramp is emitted first and the ink is then measured against
+  // THESE hexes — the bytes a consumer actually paints — rather than against the
+  // resting fill alone. toHex() clamps and rounds, so an unrounded mix is not
+  // the fill the ink sits on.
+  const accent = toHex(rgb);
+  const hover = toHex(lighten(rgb, 0.12));
+  const active = toHex(darken(rgb, 0.12));
+  const contrast = pickAccentInk(rgb, [mustParse(accent), mustParse(hover), mustParse(active)]);
   return {
-    '--accent': toHex(rgb),
-    '--accent-hover': toHex(lighten(rgb, 0.12)),
-    '--accent-active': toHex(darken(rgb, 0.12)),
+    '--accent': accent,
+    '--accent-hover': hover,
+    '--accent-active': active,
     '--accent-soft': rgba(rgb, 0.14),
     '--accent-ring': rgba(rgb, 0.55),
     // LW-073: the text role follows the scheme law, not the fill — on light
