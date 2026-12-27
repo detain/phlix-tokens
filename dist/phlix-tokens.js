@@ -1016,7 +1016,6 @@ function S(e, t = "dark") {
 		"--accent-contrast": r
 	};
 }
-// src/themes.ts
 var C = [
 	"nocturne",
 	"daylight",

@@ -239,9 +239,16 @@ token CSS is scoped to those exact selectors — the constants and `src/css/*.cs
 `test/selector-twins.test.ts` pins it in both directions (every
 `[data-*='…']` selector in the shipped CSS vs the TS unions), so a rename on
 either side reddens the suite instead of silently orphaning a picker.
-`DENSITY_NAMES` (the const tuple `DENSITIES` widens) is deliberately a
-module-level export and not re-exported through the package entry: it is the
-generator's mirror anchor, pinned by `test/lib-tokens.test.mjs`.
+`THEME_NAMES` and `DENSITY_NAMES` (the const tuples `THEMES` and `DENSITIES`
+widen, and the `ThemeName`/`Density` unions derive from) are deliberately
+module-level exports tagged `@internal` and not re-exported through the
+package entry: they are the roster SSOT anchors — the generator's mirror is
+pinned by `test/lib-tokens.test.mjs` — and keeping them out of the entry
+freezes the published JS surface (no dist move). The barrel itself is now
+tripwired: `test/barrel-exports.test.ts` derives each module's named exports
+from source and requires set-equality with `src/index.ts`'s clauses both
+ways, with the two `*NAMES` tuples as the ONLY pinned exemptions, so the next
+forgotten export reddens the suite instead of hiding (phlix-tokens-019).
 
 **Repo-internal generator library** `scripts/lib/tokens.mjs` — 18 named
 exports, side-effect-free by construction (every input arrives as a string;
@@ -769,13 +776,14 @@ Checklist, in order, for adding e.g. `dawn`:
    Nocturne keeps the `:root` fold (`:root, [data-theme='nocturne']`): making a
    new theme the unattributed default is a separate intentional-assertion
    ceremony on both parse sides, never part of an add.
-2. **`src/themes.ts` — three hand-edits.** Add the id to the `ThemeName`
-   union, to `THEMES` (canonical order — the parity/contrast matrices and the
-   UI pickers iterate this roster), and to `THEME_SCHEMES`; the last is a
-   `Record<ThemeName, AccentScheme>`, so omitting it is a compile error, not a
-   runtime surprise. The scheme value must match the new block's own
-   `color-scheme:` declaration — `test/tokens.test.ts` pins that equality
-   against the parsed colors.css.
+2. **`src/themes.ts` — two hand-edits.** Add the id to the `THEME_NAMES`
+   const tuple — the single spelling from which both the `ThemeName` union
+   and the `THEMES` roster derive (canonical order; the parity/contrast
+   matrices and the UI pickers iterate this roster) — and to
+   `THEME_SCHEMES`; the last is a `Record<ThemeName, AccentScheme>`, so
+   omitting it is a compile error, not a runtime surprise. The scheme value
+   must match the new block's own `color-scheme:` declaration —
+   `test/tokens.test.ts` pins that equality against the parsed colors.css.
 3. **Regenerate both committed artifacts.** `npm run generate && npm run
    generate:reference` — `src/tokens.generated.{ts,json}` and
    `docs/token-reference.md` are byte-pinned against in-memory rebuilds, so

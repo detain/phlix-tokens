@@ -9,10 +9,35 @@
  * @copyright 2026 Joe Huss <detain@interserver.net>
  */
 import { type AccentScheme } from './accent.js';
-export type ThemeName = 'nocturne' | 'daylight' | 'midnight';
+/**
+ * Theme names as a const tuple — the single source for the theme list
+ * (phlix-tokens-020), mirroring `DENSITY_NAMES` below. `ThemeName` is DERIVED
+ * from it and `THEMES` is the widened view, so the roster is spelled exactly
+ * once: dropping an element takes that name out of the union and reddens every
+ * `Record<ThemeName, …>` consumer (`THEME_SCHEMES` here, and the generated
+ * `FLAT_THEMES … satisfies Record<ThemeName, …>` leg in
+ * `src/tokens.generated.ts`), while the `NoDuplicates` gate below reddens a
+ * duplicated spelling. Like the density tuple this is an in-package SSOT
+ * anchor, not part of the published entry — see the barrel note in
+ * `src/index.ts` and `test/barrel-exports.test.ts`.
+ * @internal
+ */
+export declare const THEME_NAMES: readonly ["nocturne", "daylight", "midnight"];
+/** All selectable themes. Derived from the `THEME_NAMES` tuple — never re-spelled. */
+export type ThemeName = (typeof THEME_NAMES)[number];
 export type Density = 'comfortable' | 'compact';
-/** All selectable themes, in canonical order. */
-export declare const THEMES: readonly ThemeName[];
+/**
+ * Compile-time roster gate (phlix-tokens-020): a tuple that lists one name
+ * twice resolves to `never`, so the `THEMES` annotation below becomes an
+ * assignment error instead of a silently widened array. Intersected rather
+ * than used bare: a unique roster resolves to `unknown`, and `T & unknown`
+ * reduces to `T`, so consumers still see `readonly ThemeName[]` semantics —
+ * only the printed `.d.ts` keeps the alias name (a type-source move; the
+ * emitted JS is the same tuple object).
+ */
+type NoDuplicates<T extends readonly string[]> = T extends readonly [infer Head extends string, ...infer Rest extends readonly string[]] ? Head extends Rest[number] ? never : NoDuplicates<Rest> : unknown;
+/** All selectable themes, in canonical order (the widened view of `THEME_NAMES`). */
+export declare const THEMES: readonly ThemeName[] & NoDuplicates<typeof THEME_NAMES>;
 /**
  * Density names as a const tuple — the single source for the density list
  * (phlix-tokens-020). `DENSITIES` is the widened readonly view of it; the
@@ -20,6 +45,7 @@ export declare const THEMES: readonly ThemeName[];
  * `Tokens` interface references the `Density` union instead of re-spelling
  * its members. `test/lib-tokens.test.mjs` pins the generator's mirror to
  * this tuple (order-sensitive), so drift reddens the suite.
+ * @internal
  */
 export declare const DENSITY_NAMES: readonly ["comfortable", "compact"];
 /** All selectable densities, in canonical order. */
@@ -73,3 +99,4 @@ export interface TokenTarget {
  * `applyToRoot`, minus Vue reactivity.
  */
 export declare function applyTokenAttributes(el: TokenTarget | null | undefined, opts: TokenAttributeOptions): void;
+export {};

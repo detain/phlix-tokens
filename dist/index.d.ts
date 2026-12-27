@@ -11,6 +11,15 @@
  *
  *   Web:  import '@phlix/tokens/style.css';
  *   RN:   import { tokens, resolveTheme } from '@phlix/tokens';
+ *
+ * This list is hand-curated, so it is pinned: `test/barrel-exports.test.ts`
+ * derives every module's named exports from source and requires set-equality
+ * with the clauses below in both directions. The two const-tuple rosters
+ * (`THEME_NAMES`, `DENSITY_NAMES`) are the ONLY deliberate exemptions — they
+ * carry `@internal` docblocks and are in the test's pinned exemption roster,
+ * so the published JS surface is exactly these 22 values + 7 types and the
+ * next forgotten export reddens the suite instead of hiding here (S-tokens-011
+ * / phlix-tokens-019).
  */
 export { tokens, resolveTheme, type Tokens, } from './tokens.generated.js';
 export { type ThemeName, type Density, THEMES, DENSITIES, THEME_SCHEMES, DEFAULT_THEME, DEFAULT_DENSITY, DATA_THEME, DATA_DENSITY, DATA_REDUCED_MOTION, type TokenAttributeOptions, type TokenTarget, applyTokenAttributes, } from './themes.js';
