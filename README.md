@@ -16,8 +16,9 @@ this package's drift gate.
 
 Across the estate, adoption is by mechanism:
 
-- **Direct consumers:** phlix-ui (imports `@phlix/tokens/style.css` and reads
-  the `./css/*` text in tests — it does not import the JS/JSON maps; pins
+- **Direct consumers:** phlix-ui (imports `@phlix/tokens/style.css`, reads the
+  `./css/*` text in tests, and consumes `deriveAccentVars` from the JS entry —
+  it does not import the JS/JSON token maps; pins
   `github:detain/phlix-tokens#v0.2.4`) , phlix-mobile-client (imports the JS
   map — `src/theme/serverTheme.ts` reads `resolveTheme`; joined the direct
   roster at the S-tokens-18 re-pin wave; pins
@@ -36,13 +37,14 @@ Across the estate, adoption is by mechanism:
   set (nocturne/daylight/midnight) set-equal across this package's `THEMES`,
   phlix-server's `BuiltInThemes::IDS` and the console's preset ids. Ids in
   lockstep; values deliberately divergent.
-- **Not yet migrated:** mobile (React Native) and Roku. They do **not** depend
-  on `@phlix/tokens` today and keep hand-maintained values; the resolved JS/JSON
-  token maps exist for exactly that future adoption, and their current copies
-  are not drift-protected by this package.
+- **Not yet migrated:** Roku. It does **not** depend on `@phlix/tokens`
+  today and keeps hand-maintained values; the resolved JS/JSON
+  token maps exist for exactly that future adoption, and its current
+  copies are not drift-protected by this package.
 
 It has **no dependency on Vue, Pinia, or vue-router**, so it is safe to import
-from a React Native bundle once that migration lands.
+from a React Native bundle — phlix-mobile-client does — and stays safe for the
+Roku adoption still outstanding.
 
 The authoritative web artifact is the CSS in [`src/css/`](./src/css). These
 files were extracted byte-for-byte from phlix-ui's `src/tokens/` at 0.1.0;
@@ -129,8 +131,9 @@ import '@phlix/tokens/css/spacing.css';
 
 ## Usage — non-CSS consumers (React Native / Roku, resolved values)
 
-Mobile and Roku do not depend on this package yet (see the adoption list above);
-when they migrate, this is the path. There are no CSS custom properties in React
+phlix-mobile-client imports the JS map today; Roku does not depend on this
+package yet (see the adoption list above) — when it migrates, this is the
+path. There are no CSS custom properties in React
 Native, so read the **flat resolved map** for a theme. Every `var(--ref)` is
 already resolved to a concrete value; `clamp()` / `rgba()` strings are
 preserved as-is (they are CSS functional notation, not parseable numbers).
@@ -186,12 +189,15 @@ import { deriveAccentVars } from '@phlix/tokens';
 
 deriveAccentVars('#3366ff');          // dark-scheme target (default)
 deriveAccentVars('#3366ff', 'light'); // light-scheme target (e.g. daylight)
-// { '--accent': '#3366ff', …, '--accent-text': …, '--accent-contrast': '#fff8ec' }
+// { '--accent': '#3366ff', …, '--accent-text': …, '--accent-contrast': '#ffffff' }
 ```
 
 `--accent-contrast` is picked from `ACCENT_INK_DARK` / `ACCENT_INK_LIGHT` (also
 exported), the single source of truth shared with `--accent-contrast` in
-`src/css/colors.css`. The text role `--accent-text` follows the per-scheme law
+`src/css/colors.css` — or, when both curated inks fail AA on the fill, from
+the `#fff`/`#000` extreme with the higher measured ratio (`pickAccentInk` in
+`src/accent.ts`); `#3366ff` is exactly such a hue — light ink 4.43:1, dark ink
+3.64:1 — so its example prints `#ffffff`. The text role `--accent-text` follows the per-scheme law
 the colors.css blocks encode: dark themes use the accent hue itself (AA on
 their dark surfaces); a `light` target darkens the hue in bounded steps until
 it clears AA against `LIGHT_TEXT_REFERENCE` (daylight `--surface-3`, the
@@ -486,10 +492,11 @@ vendored-palette fixture regenerated in the same move
 (`Fixtures/dump-phlix-tokens-palette.php`; hub's own drift gate convicts a
 stale fixture — runbook step 7) → **phlix-ui** tag-pin bump → the other JS
 clients in the gate's roster (`phlix-tizen-client`, `phlix-windows-client`,
-`phlix-mobile-client`) carry no direct `@phlix/tokens` pin to bump: tizen
-and windows pick the new bytes up transitively inside the ui bundle by
-re-pinning the ui tag rather than this package, and mobile has not
-migrated yet (adoption map, above). `scripts/check-pin-skew.mjs` walks all
+`phlix-mobile-client`) — tizen and windows carry no direct `@phlix/tokens`
+pin to bump: they pick the new bytes up transitively inside the ui bundle by
+re-pinning the ui tag rather than this package. phlix-mobile-client has since
+migrated to a direct pin (adoption map, above; dated re-measure below) and
+bumps with the npm consumers. `scripts/check-pin-skew.mjs` walks all
 four, enforcing direct-pin equality on the members that pin. This is the
 S-tokens-16/S-tokens-20-era cascade shape: package anchor first,
 byte-pinned PHP hosts next, the npm consumer last, other clients behind ui.
