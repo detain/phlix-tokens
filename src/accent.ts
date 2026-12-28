@@ -97,6 +97,17 @@ export const ACCENT_KEYS = [
 ] as const;
 
 /**
+ * The accent roles `deriveAccentVars` produces — one per `ACCENT_KEYS` entry.
+ * The derivation returns `Record<AccentRole, string>`, so set (write every key
+ * of the map) and clear (remove every `ACCENT_KEYS` entry, themes.ts) are
+ * symmetric by construction: a planted eighth role missing from `ACCENT_KEYS`
+ * fails the compile on the returned literal, and a dropped one fails the
+ * `Record` return type (S-tokens-004; the roster itself stays pinned to
+ * colors.css by name in test/tokens.test.ts).
+ */
+export type AccentRole = (typeof ACCENT_KEYS)[number];
+
+/**
  * Reference surface for the light-scheme accent-text law: daylight
  * `--surface-3`, the darkest background any light theme ships. A dark
  * foreground's WCAG ratio rises monotonically as the background lightens, so
@@ -323,7 +334,7 @@ function lightenToLightSoftAA(rgb: RGB, text: RGB): RGB {
 export function deriveAccentVars(
   hex: string,
   scheme: AccentScheme = 'dark',
-): Record<string, string> | null {
+): Record<AccentRole, string> | null {
   const rgb = parseHex(hex);
   if (!rgb) return null;
   // tokens-001: the ramp is emitted first and the ink is then measured against

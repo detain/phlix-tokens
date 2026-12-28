@@ -22,6 +22,8 @@ import {
   ACCENT_KEYS,
   ACCENT_INK_DARK,
   ACCENT_INK_LIGHT,
+  type AccentRole,
+  type AccentScheme,
   deriveAccentVars,
   parseHex,
   toHex,
@@ -87,6 +89,25 @@ function compositeOver(rgbaDecl: string, baseHex: string): string {
   const s = parseHex(baseHex);
   if (!s) throw new Error(`unparseable composite base hex: ${baseHex}`);
   return toHex({ r: a * r + (1 - a) * s.r, g: a * g + (1 - a) * s.g, b: a * b + (1 - a) * s.b });
+}
+
+/**
+ * S-tokens-004: the one narrowing point for every deriveAccentVars call site
+ * that used to wear a string-keyed Record cast. The null return is
+ * surfaced HERE, as an assertion naming the rejected hex — the old cast wall
+ * deferred it to a TypeError on whichever key access came first. The typed
+ * `Record<AccentRole, string>` return is what makes the cast unnecessary:
+ * every key these tests read is an ACCENT_KEYS member by construction, so a
+ * role missing from the roster (or an eighth derived role missing from
+ * ACCENT_KEYS) fails the compile, not the grep.
+ */
+function mustDerive(hex: string, scheme: AccentScheme = 'dark'): Record<AccentRole, string> {
+  const vars = deriveAccentVars(hex, scheme);
+  expect(vars, `deriveAccentVars('${hex}', '${scheme}') returned null`).not.toBeNull();
+  // Unreachable when the expect above has already failed; vitest matchers
+  // carry no `asserts` signature, so the narrowing needs its own guard.
+  if (!vars) throw new Error(`unreachable: null roster for ${hex}`);
+  return vars;
 }
 
 /**
@@ -365,7 +386,10 @@ describe('runtime freeze (S-tokens-009 / phlix-tokens-025)', () => {
     const before = ladder['--shadow-2'];
     let threw = false;
     try {
-      (tokens.shadow.nocturne as Record<string, string>)['--x'] = 'y';
+      // Same frozen object the cast used to reach — `ladder` is its typed
+      // alias, so the illegal write needs no bridge anymore (S-tokens-004
+      // retired the last non-derive cast on this line).
+      ladder['--x'] = 'y';
     } catch {
       threw = true;
     }
@@ -587,13 +611,12 @@ describe('font family tokens', () => {
 
 describe('deriveAccentVars / accent helpers', () => {
   it('returns exactly the ACCENT_KEYS', () => {
-    const vars = deriveAccentVars('#f5a524');
-    expect(vars).not.toBeNull();
-    expect(Object.keys(vars as Record<string, string>).sort()).toEqual([...ACCENT_KEYS].sort());
+    const vars = mustDerive('#f5a524');
+    expect(Object.keys(vars).sort()).toEqual([...ACCENT_KEYS].sort());
   });
 
   it('derives concrete hex + rgba roles from a hex', () => {
-    const vars = deriveAccentVars('#f5a524') as Record<string, string>;
+    const vars = mustDerive('#f5a524');
     expect(vars['--accent']).toBe('#f5a524');
     expect(vars['--accent-soft']).toBe('rgba(245, 165, 36, 0.14)');
     // Derivation-engine shape pin (output format), NOT focus-ring contrast
@@ -606,7 +629,7 @@ describe('deriveAccentVars / accent helpers', () => {
   });
 
   it('picks light ink for a dark accent', () => {
-    const vars = deriveAccentVars('#101010') as Record<string, string>;
+    const vars = mustDerive('#101010');
     expect(vars['--accent-contrast']).toBe('#fff8ec');
     expect(vars['--accent-contrast']).toBe(ACCENT_INK_LIGHT);
   });
@@ -620,8 +643,7 @@ describe('deriveAccentVars / accent helpers', () => {
   // now measured against the WHOLE derived ramp, not the resting fill — see the
   // sweep below — which moved one golden in this roster (#ef5e57, disclosed).
   it('state-level hues take the higher-contrast curated ink; both-fail hues take an extreme', () => {
-    const inkOf = (hex: string): string =>
-      (deriveAccentVars(hex) as Record<string, string>)['--accent-contrast'] ?? '';
+    const inkOf = (hex: string): string => mustDerive(hex)['--accent-contrast'];
     // Measured at authoring: the cutoff rule gave these the LIGHT ink at
     // 2.04–3.10:1 on their own fill; the dark ink measures 5.89–7.91:1 worst-case
     // across the ramp and wins.
@@ -647,8 +669,8 @@ describe('deriveAccentVars / accent helpers', () => {
 
   /** The three fills deriveAccentVars lays its ink on, in contract order. */
   function accentRamp(hex: string): [string, string, string] {
-    const v = deriveAccentVars(hex) as Record<string, string>;
-    return [v['--accent'] ?? '', v['--accent-hover'] ?? '', v['--accent-active'] ?? ''];
+    const v = mustDerive(hex);
+    return [v['--accent'], v['--accent-hover'], v['--accent-active']];
   }
 
   // The convicted class from the finding, named and measured. One hue is cured
@@ -656,8 +678,7 @@ describe('deriveAccentVars / accent helpers', () => {
   // in the straddling band the sweep proves no ink of ANY colour can cover; they
   // keep the resting fill's AA and take the best worst-case the roster allows.
   it('convicted mid-tones clear AA across the ramp or take its best-achievable ink (phlix-tokens-001)', () => {
-    const inkOf = (hex: string): string =>
-      (deriveAccentVars(hex) as Record<string, string>)['--accent-contrast'] ?? '';
+    const inkOf = (hex: string): string => mustDerive(hex)['--accent-contrast'];
     // #8c8c8c shipped #2a1804: 5.07:1 at rest, 4.03:1 on its --accent-active.
     // Black covers the whole ramp, so this one is a real cure, not a carve-out.
     expect(inkOf('#8c8c8c')).toBe('#000000');
@@ -704,8 +725,8 @@ describe('deriveAccentVars / accent helpers', () => {
       for (const s of [0, 0.25, 0.5, 0.75, 1]) {
         for (const l of [0.1, 0.2, 0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7, 0.8, 0.9]) {
           const hex = hslToHex(h, s, l);
-          const vars = deriveAccentVars(hex) as Record<string, string>;
-          const ink = vars['--accent-contrast'] ?? '';
+          const vars = mustDerive(hex);
+          const ink = vars['--accent-contrast'];
           const where = `ink ${ink} on accent ${hex} (h=${h} s=${s} l=${l})`;
           // The resting-fill law is unchanged and still holds universally.
           expect(contrastRatio(ink, hex), `${where} — resting fill`).toBeGreaterThanOrEqual(AA);
@@ -752,7 +773,7 @@ describe('deriveAccentVars / accent helpers', () => {
   // (deriveAccentVars) and the static CSS `--accent-contrast` must agree for the
   // default amber. If colors.css and accent.ts ever drift again, this fails.
   it('agrees with the CSS --accent-contrast for the default amber (single source of truth)', () => {
-    const vars = deriveAccentVars('#f5a524') as Record<string, string>;
+    const vars = mustDerive('#f5a524');
     expect(vars['--accent-contrast']).toBe(resolveTheme('nocturne')['--accent-contrast']);
     expect(vars['--accent-contrast']).toBe(ACCENT_INK_DARK);
   });
@@ -769,7 +790,7 @@ describe('deriveAccentVars / accent helpers', () => {
   // three blocks are pinned — editing the ramp step, the constant, or the
   // ink-selection arm reddens this test, not a docblock).
   it('agrees with the CSS --amber-50 for the light ink (light-side parity, single source of truth)', () => {
-    const vars = deriveAccentVars('#101010') as Record<string, string>;
+    const vars = mustDerive('#101010');
     for (const t of THEMES) {
       const amber50 = resolveTheme(t)['--amber-50'];
       expect(amber50, `${t}: --amber-50 drifted from the ACCENT_INK_LIGHT claim`).toBe(ACCENT_INK_LIGHT);
@@ -788,7 +809,7 @@ describe('deriveAccentVars / accent helpers', () => {
   });
 
   it('derives --accent-text as the accent itself for the dark scheme', () => {
-    const vars = deriveAccentVars('#f5a524') as Record<string, string>;
+    const vars = mustDerive('#f5a524');
     // The colors.css dark blocks declare `--accent-text: var(--amber-500)` —
     // the accent hue itself, which measures AA on their bg/surface.
     expect(vars['--accent-text']).toBe('#f5a524');
@@ -806,10 +827,10 @@ describe('deriveAccentVars / accent helpers', () => {
     // against --surface-3, the darkest shipped light background (a dark
     // foreground's ratio only rises as the background lightens, so clearing
     // there clears bg/surface/surface-2 and white too).
-    const amber = deriveAccentVars('#f5a524', 'light') as Record<string, string>;
+    const amber = mustDerive('#f5a524', 'light');
     for (const s of surfaces) {
       expect(
-        contrastRatio(amber['--accent-text'] ?? '', daylight[s] ?? ''),
+        contrastRatio(amber['--accent-text'], daylight[s] ?? ''),
         `derived amber on ${s}`,
       ).toBeGreaterThanOrEqual(4.5);
     }
@@ -819,14 +840,14 @@ describe('deriveAccentVars / accent helpers', () => {
     // pinned by its it() below and measured in the contrast describe).
     expect(amber['--accent']).toBe('#f5a524');
     // Hues that already clear AA are returned byte-identical (no-op darkening):
-    expect((deriveAccentVars('#924d10', 'light') as Record<string, string>)['--accent-text']).toBe('#924d10');
-    expect((deriveAccentVars('#000000', 'light') as Record<string, string>)['--accent-text']).toBe('#000000');
+    expect(mustDerive('#924d10', 'light')['--accent-text']).toBe('#924d10');
+    expect(mustDerive('#000000', 'light')['--accent-text']).toBe('#000000');
     // Pale, mid and off-white hues all clear after the bounded walk:
     for (const h of ['#ffffff', '#ffedcc', '#ef5e57', '#c7d6ff', '#e8dcc6', '#2a1804']) {
-      const d = deriveAccentVars(h, 'light') as Record<string, string>;
+      const d = mustDerive(h, 'light');
       for (const s of surfaces) {
         expect(
-          contrastRatio(d['--accent-text'] ?? '', daylight[s] ?? ''),
+          contrastRatio(d['--accent-text'], daylight[s] ?? ''),
           `${h} derived on ${s}`,
         ).toBeGreaterThanOrEqual(4.5);
       }
@@ -843,7 +864,7 @@ describe('deriveAccentVars / accent helpers', () => {
   it('derives scheme-aware light ring/soft washes honoring the ≥3:1 focus-ring law (phlix-tokens-002)', () => {
     const daylight = resolveTheme('daylight');
     const surfaces = ['--bg', '--surface', '--surface-2', '--surface-3'] as const;
-    const amber = deriveAccentVars('#f5a524', 'light') as Record<string, string>;
+    const amber = mustDerive('#f5a524', 'light');
     // Golden bytes: the ring walk darkens amber to #916115 (5 × 10% passes) at
     // daylight's .85 ring alpha; the soft walk lifts the wash hue to #f8c066
     // (6 × 5% steps) at .12 so the derived text still clears AA through it.
@@ -851,11 +872,11 @@ describe('deriveAccentVars / accent helpers', () => {
     expect(amber['--accent-soft']).toBe('rgba(248, 192, 102, 0.12)');
     for (const s of surfaces) {
       expect(
-        contrastRatio(compositeOver(amber['--accent-ring'] ?? '', daylight[s] ?? ''), daylight[s] ?? ''),
+        contrastRatio(compositeOver(amber['--accent-ring'], daylight[s] ?? ''), daylight[s] ?? ''),
         `derived amber ring over ${s}`,
       ).toBeGreaterThanOrEqual(3);
       expect(
-        contrastRatio(amber['--accent-text'] ?? '', compositeOver(amber['--accent-soft'] ?? '', daylight[s] ?? '')),
+        contrastRatio(amber['--accent-text'], compositeOver(amber['--accent-soft'], daylight[s] ?? '')),
         `derived amber text on soft over ${s}`,
       ).toBeGreaterThanOrEqual(4.5);
     }
@@ -876,7 +897,7 @@ describe('deriveAccentVars / accent helpers', () => {
     expect(deriveAccentVars('#ffffff', 'light')?.['--accent-soft']).toBe('rgba(255, 255, 255, 0.12)');
     // The dark scheme ships the dark-block bytes untouched — every 1-argument
     // caller keeps its old contract (the shape pins above at :598/:602).
-    const dark = deriveAccentVars('#f5a524') as Record<string, string>;
+    const dark = mustDerive('#f5a524');
     expect(dark['--accent-ring']).toBe('rgba(245, 165, 36, 0.55)');
     expect(dark['--accent-soft']).toBe('rgba(245, 165, 36, 0.14)');
     // Roster: every hue the neighbouring tests exercise, both laws, all four
@@ -886,14 +907,14 @@ describe('deriveAccentVars / accent helpers', () => {
       '#ffffff', '#ffedcc', '#c7d6ff', '#e8dcc6', '#2a1804', '#000000',
       '#101010', '#3366ff', '#737373', '#777777', '#8c8c8c', '#9f6060',
     ]) {
-      const d = deriveAccentVars(hex, 'light') as Record<string, string>;
+      const d = mustDerive(hex, 'light');
       for (const s of surfaces) {
         expect(
-          contrastRatio(compositeOver(d['--accent-ring'] ?? '', daylight[s] ?? ''), daylight[s] ?? ''),
+          contrastRatio(compositeOver(d['--accent-ring'], daylight[s] ?? ''), daylight[s] ?? ''),
           `${hex} derived ring over ${s}`,
         ).toBeGreaterThanOrEqual(3);
         expect(
-          contrastRatio(d['--accent-text'] ?? '', compositeOver(d['--accent-soft'] ?? '', daylight[s] ?? '')),
+          contrastRatio(d['--accent-text'], compositeOver(d['--accent-soft'], daylight[s] ?? '')),
           `${hex} derived text on soft over ${s}`,
         ).toBeGreaterThanOrEqual(4.5);
       }
@@ -904,9 +925,7 @@ describe('deriveAccentVars / accent helpers', () => {
     // Existing consumers call deriveAccentVars(hex) — the default must equal
     // the explicit dark branch, and the returned keys must be the roster.
     expect(deriveAccentVars('#3366ff')).toEqual(deriveAccentVars('#3366ff', 'dark'));
-    expect(Object.keys(deriveAccentVars('#3366ff') as Record<string, string>)).toHaveLength(
-      ACCENT_KEYS.length,
-    );
+    expect(Object.keys(mustDerive('#3366ff'))).toHaveLength(ACCENT_KEYS.length);
   });
 
   it('THEME_SCHEMES matches the color-scheme each colors.css block declares', async () => {
@@ -1003,9 +1022,7 @@ describe('applyTokenAttributes', () => {
     applyTokenAttributes(t, { theme: 'daylight', density: 'comfortable', accent: '#3366ff' });
     expect(t.props['--accent']).toBe('#3366ff');
     expect(typeof t.props['--accent-text'], 'override must paint the text role too').toBe('string');
-    expect(t.props['--accent-text']).toBe(
-      (deriveAccentVars('#3366ff', 'light') as Record<string, string>)['--accent-text'],
-    );
+    expect(t.props['--accent-text']).toBe(mustDerive('#3366ff', 'light')['--accent-text']);
     expect(t.props['--accent-text']).not.toBe('#3366ff');
 
     const d = makeTarget();
@@ -1372,15 +1389,15 @@ describe('contrast', () => {
       for (const s of [0, 0.25, 0.5, 0.75, 1]) {
         for (const l of [0.1, 0.2, 0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7, 0.8, 0.9]) {
           const hex = hslToHex(h, s, l);
-          const d = deriveAccentVars(hex, 'light') as Record<string, string>;
+          const d = mustDerive(hex, 'light');
           for (const key of ['--bg', '--surface', '--surface-2', '--surface-3']) {
             const surf = daylight[key] ?? '';
             expect(
-              contrastRatio(compositeOver(d['--accent-ring'] ?? '', surf), surf),
+              contrastRatio(compositeOver(d['--accent-ring'], surf), surf),
               `derived ${hex} ring over ${key}`,
             ).toBeGreaterThanOrEqual(3);
             expect(
-              contrastRatio(d['--accent-text'] ?? '', compositeOver(d['--accent-soft'] ?? '', surf)),
+              contrastRatio(d['--accent-text'], compositeOver(d['--accent-soft'], surf)),
               `derived ${hex} text on soft over ${key}`,
             ).toBeGreaterThanOrEqual(4.5);
           }

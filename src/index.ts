@@ -56,6 +56,7 @@ export {
   ACCENT_INK_DARK,
   ACCENT_INK_LIGHT,
   type AccentScheme,
+  type AccentRole,
   LIGHT_TEXT_REFERENCE,
   deriveAccentVars,
 } from './accent.js';
