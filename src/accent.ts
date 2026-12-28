@@ -29,8 +29,25 @@ export function parseHex(hex: string): RGB | null {
 }
 
 const clamp = (n: number): number => Math.max(0, Math.min(255, Math.round(n)));
-export const toHex = ({ r, g, b }: RGB): string =>
-  '#' + [r, g, b].map((c) => clamp(c).toString(16).padStart(2, '0')).join('');
+
+/**
+ * tokens-023: `clamp(NaN)` is NaN, so the old emitters painted
+ * `'#NaNNaNNaN'` / `'rgba(NaN, NaN, NaN, …)'` straight into live custom
+ * properties when a public `lighten`/`darken` was fed a non-finite channel.
+ * Both string emitters now refuse non-finite channels up front — same
+ * fail-loudly discipline as `mustParse` below. Valid input is untouched:
+ * the clamping/rounding contract on finite channels is byte-identical.
+ */
+const assertFiniteChannels = ({ r, g, b }: RGB): void => {
+  if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) {
+    throw new Error(`non-finite RGB channel ${r}, ${g}, ${b} — refusing to emit NaN color bytes`);
+  }
+};
+
+export const toHex = ({ r, g, b }: RGB): string => {
+  assertFiniteChannels({ r, g, b });
+  return '#' + [r, g, b].map((c) => clamp(c).toString(16).padStart(2, '0')).join('');
+};
 
 /** Mix `amount` (0–1) of white into the color. */
 export function lighten(rgb: RGB, amount: number): RGB {
@@ -40,7 +57,10 @@ export function lighten(rgb: RGB, amount: number): RGB {
 export function darken(rgb: RGB, amount: number): RGB {
   return { r: rgb.r * (1 - amount), g: rgb.g * (1 - amount), b: rgb.b * (1 - amount) };
 }
-export const rgba = ({ r, g, b }: RGB, a: number): string => `rgba(${clamp(r)}, ${clamp(g)}, ${clamp(b)}, ${a})`;
+export const rgba = ({ r, g, b }: RGB, a: number): string => {
+  assertFiniteChannels({ r, g, b });
+  return `rgba(${clamp(r)}, ${clamp(g)}, ${clamp(b)}, ${a})`;
+};
 
 /** Relative luminance (WCAG 2.1) for picking readable ink on a fill. */
 export function luminance({ r, g, b }: RGB): number {

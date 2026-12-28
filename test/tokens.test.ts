@@ -976,6 +976,31 @@ describe('deriveAccentVars / accent helpers', () => {
     expect(rgba({ r: 245, g: 165, b: 36 }, 0.5)).toBe('rgba(245, 165, 36, 0.5)');
   });
 
+  it('parseHex rejects the 4- and 8-digit alpha forms (#rgba/#rrggbbaa)', () => {
+    // tokens-023 characterization for the RN audience: the CSS Color 4
+    // alpha-hex forms parse to null TODAY (documented in the README's
+    // "Deriving a custom accent" section). This pins the rejection so the
+    // doc line cannot drift from the code.
+    expect(parseHex('#f5a5')).toBeNull();
+    expect(parseHex('#f5a524ff')).toBeNull();
+    expect(deriveAccentVars('#ff000080')).toBeNull();
+  });
+
+  it('toHex/rgba throw on non-finite channels instead of emitting NaN strings', () => {
+    // tokens-023: clamp(NaN) is NaN, so the old paths painted '#NaNNaNNaN'
+    // and 'rgba(NaN, NaN, NaN, …)' into live custom properties. The public
+    // lighten/darken feeds must now throw at the emitter instead.
+    expect(() => toHex({ r: NaN, g: 0, b: 0 })).toThrow(/finite/);
+    expect(() => toHex({ r: 0, g: Infinity, b: 0 })).toThrow(/finite/);
+    expect(() => rgba({ r: 0, g: 0, b: NaN }, 0.5)).toThrow(/finite/);
+    expect(() => toHex(lighten({ r: NaN, g: 100, b: 100 }, 0.12))).toThrow(/finite/);
+    expect(() => rgba(darken({ r: NaN, g: 100, b: 100 }, 0.12), 0.55)).toThrow(/finite/);
+    // Contract: failure mode only — valid-input bytes are unchanged, the
+    // clamping behavior above still holds.
+    expect(toHex({ r: 300, g: -5, b: 0 })).toBe('#ff0000');
+    expect(rgba({ r: 245, g: 165, b: 36 }, 0.5)).toBe('rgba(245, 165, 36, 0.5)');
+  });
+
   it('luminance ranks white > black', () => {
     expect(luminance({ r: 255, g: 255, b: 255 })).toBeGreaterThan(luminance({ r: 0, g: 0, b: 0 }));
     expect(luminance({ r: 0, g: 0, b: 0 })).toBe(0);

@@ -197,6 +197,17 @@ deriveAccentVars('#3366ff', 'light'); // light-scheme target (e.g. daylight)
 // { '--accent': '#3366ff', …, '--accent-text': …, '--accent-contrast': '#ffffff' }
 ```
 
+`parseHex` — and therefore `deriveAccentVars`, which returns `null` on
+unparseable input — accepts only the 3- and 6-digit forms (`#rgb`, `#rrggbb`,
+with or without the `#`). The CSS Color 4 alpha-hex forms `#rgba` and
+`#rrggbbaa` parse to **null today**: the trailing alpha nibbles are not split
+off, the string fails the 6-digit test, and the whole call yields `null`
+rather than a color. A React Native or Roku consumer that needs alpha-hex
+input must strip the alpha channels itself before calling in. On the emitting
+side the failure mode is the opposite on purpose: `toHex` and `rgba` throw on
+a non-finite channel (NaN/Infinity) instead of painting `'#NaNNaNNaN'` or
+`'rgba(NaN, …, NaN, a)'` into a live custom property.
+
 `--accent-contrast` is picked from `ACCENT_INK_DARK` / `ACCENT_INK_LIGHT` (also
 exported), the single source of truth shared with `--accent-contrast` in
 `src/css/colors.css` — or, when both curated inks fail AA on the fill, from
