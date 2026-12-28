@@ -5,7 +5,8 @@
  *
  * `deriveAccentVars(hex, scheme?)` derives the full accent role set from a
  * single accent hex (used when a user overrides the default amber via the
- * accent picker; the scheme selects the colors.css accent-text law).
+ * accent picker; the scheme selects the colors.css accent-text/ring/soft
+ * laws).
  * @copyright 2026 Joe Huss <detain@interserver.net>
  */
 
@@ -110,6 +111,22 @@ const WCAG_AA_TEXT = 4.5;
 /** Safety bound for the accent-text walk. Measured worst case: 10 passes from
  *  pure white (the highest-luminance input), so no real color reaches it. */
 const LIGHT_TEXT_PASSES = 25;
+
+/** WCAG 2.1 SC 1.4.11 non-text minimum — the ≥3:1 focus-ring floor the
+ *  colors.css daylight block comments and LW-074 measures for the static
+ *  themes; phlix-tokens-002 brings the derived light ring under the same law. */
+const WCAG_NONTEXT = 3.0;
+
+/** The colors.css daylight wash alphas the derived light path adopts: the
+ *  ring ships amber-800 at .85, the soft wash amber-300 at .12 (the
+ *  S-tokens-03 AA-composite lift). The dark blocks keep .55/.14 unchanged. */
+const LIGHT_RING_ALPHA = 0.85;
+const LIGHT_SOFT_ALPHA = 0.12;
+
+/** Safety bound for the light soft-wash lift. Measured worst case: 12 steps
+ *  (mid-grey hues); lift 1.0 is provably sufficient for any text that cleared
+ *  AA on LIGHT_TEXT_REFERENCE, so no real color reaches this. */
+const LIGHT_SOFT_LIFTS = 20;
 
 /** WCAG ratio between two resolved RGB triples (skips the hex round-trip). */
 function contrastBetween(a: RGB, b: RGB): number {
@@ -218,14 +235,90 @@ function darkenToLightTextAA(rgb: RGB): RGB {
   return step;
 }
 
+/** The solid hex an `rgba(hue, alpha)` wash actually paints over `base` —
+ *  the same clamped/rounded bytes a browser composites from the value this
+ *  module ships (test/tokens.test.ts `compositeOver` runs this math for the
+ *  static themes; one discipline, not a second blender). The hue channels are
+ *  clamped first because that is what `rgba()` emits. */
+function compositeOverBase(hue: RGB, alpha: number, base: RGB): RGB {
+  const shipped = { r: clamp(hue.r), g: clamp(hue.g), b: clamp(hue.b) };
+  return mustParse(
+    toHex({
+      r: alpha * shipped.r + (1 - alpha) * base.r,
+      g: alpha * shipped.g + (1 - alpha) * base.g,
+      b: alpha * shipped.b + (1 - alpha) * base.b,
+    }),
+  );
+}
+
+/**
+ * The light-scheme ring law (phlix-tokens-002): darken the hue toward black in
+ * the same 10% steps `darkenToLightTextAA` uses until the ring it ships —
+ * `rgba(hue, LIGHT_RING_ALPHA)` — composites to at least the WCAG 2.1 non-text
+ * 3:1 floor over LIGHT_TEXT_REFERENCE. colors.css states the same law
+ * discretely: daylight's `--accent-ring: rgba(146, 77, 16, 0.85)` is amber-800
+ * @ .85, "≥3:1 focus ring on light bg/surface/surface-2". The raw-hue @ .55
+ * default is the dark-block law; on light surfaces amber-as-ring measures
+ * 1.27–1.48, which is what the picker shipped before this step. Hues that
+ * already clear are returned unchanged, and a dark ring's ratio only rises as
+ * the background lightens, so clearing the darkest light surface clears every
+ * light surface — asserted on all four plus white in test/tokens.test.ts.
+ */
+function darkenToLightRingFloor(rgb: RGB): RGB {
+  const reference = mustParse(LIGHT_TEXT_REFERENCE);
+  let step = { ...rgb };
+  let passes = 0;
+  while (contrastBetween(compositeOverBase(step, LIGHT_RING_ALPHA, reference), reference) < WCAG_NONTEXT) {
+    if (passes >= LIGHT_TEXT_PASSES) {
+      // Unreachable for real input (worst measured case is 9 passes from pure
+      // white); fail loudly rather than ship a sub-3:1 ring.
+      throw new Error(`accent-ring could not clear ${WCAG_NONTEXT}:1 within ${LIGHT_TEXT_PASSES} passes`);
+    }
+    step = darken(step, 0.1);
+    passes++;
+  }
+  return step;
+}
+
+/**
+ * The light-scheme soft-wash law (phlix-tokens-002): lift the hue toward white
+ * in 5% steps until the scheme's derived text color still clears AA painted
+ * THROUGH `rgba(hue, LIGHT_SOFT_ALPHA)` over LIGHT_TEXT_REFERENCE. colors.css
+ * states it discretely: daylight ships amber-300 @ .12 because the raw-amber
+ * wash pulled amber-800 text under AA on surface-3 (phlix-tokens-009). The
+ * ratio is measured on the shipped text bytes and the clamped wash channels,
+ * and a lighter wash only raises a dark foreground's ratio on the lighter
+ * surfaces, so surface-3 binds. Hues whose raw wash already carries the text
+ * clear at zero lift and ship byte-identical.
+ */
+function lightenToLightSoftAA(rgb: RGB, text: RGB): RGB {
+  const reference = mustParse(LIGHT_TEXT_REFERENCE);
+  let lift = 0;
+  let step = { ...rgb };
+  let passes = 0;
+  while (contrastBetween(text, compositeOverBase(step, LIGHT_SOFT_ALPHA, reference)) < WCAG_AA_TEXT) {
+    if (passes >= LIGHT_SOFT_LIFTS) {
+      // Unreachable for real input (worst measured case is 12 steps); a lift
+      // of 1.0 composites to a surface lighter than LIGHT_TEXT_REFERENCE
+      // itself, which any AA-clearing text beats.
+      throw new Error(`accent-soft could not clear AA within ${LIGHT_SOFT_LIFTS} lifts`);
+    }
+    lift += 0.05;
+    step = lighten(rgb, lift);
+    passes++;
+  }
+  return step;
+}
+
 /**
  * Derive the full accent role set from a single accent hex — used when the
  * user overrides the default amber via the accent picker. Returns CSS
  * custom-property values matching the token contract (hover/active/soft/
- * ring/text/contrast). The optional `scheme` selects the colors.css law for
- * the text role; the default keeps every 1-argument caller on the dark-theme
- * behavior (text role = accent hue itself), which is exactly what the dark
- * blocks declare. Pass 'light' for a light-scheme target (see THEME_SCHEMES).
+ * ring/text/contrast). The optional `scheme` selects the colors.css laws for
+ * the text, ring and soft roles; the default keeps every 1-argument caller on
+ * the dark-theme behavior (text role = accent hue itself, washes on the raw
+ * hue at the dark-block alphas), which is exactly what the dark blocks
+ * declare. Pass 'light' for a light-scheme target (see THEME_SCHEMES).
  */
 export function deriveAccentVars(
   hex: string,
@@ -241,15 +334,25 @@ export function deriveAccentVars(
   const hover = toHex(lighten(rgb, 0.12));
   const active = toHex(darken(rgb, 0.12));
   const contrast = pickAccentInk(rgb, [mustParse(accent), mustParse(hover), mustParse(active)]);
+  // LW-073: the text role follows the scheme law, not the fill — on light
+  // surfaces the raw hue measures 1.82–2.01:1 and must be darkened to AA.
+  const text = toHex(scheme === 'light' ? darkenToLightTextAA(rgb) : rgb);
   return {
     '--accent': accent,
     '--accent-hover': hover,
     '--accent-active': active,
-    '--accent-soft': rgba(rgb, 0.14),
-    '--accent-ring': rgba(rgb, 0.55),
-    // LW-073: the text role follows the scheme law, not the fill — on light
-    // surfaces the raw hue measures 1.82–2.01:1 and must be darkened to AA.
-    '--accent-text': scheme === 'light' ? toHex(darkenToLightTextAA(rgb)) : toHex(rgb),
+    // tokens-002: the two wash roles join the text role under the scheme law.
+    // The fill roles above stay scheme-independent (a picker's hue is its
+    // fill); soft and ring are translucent washes whose legibility is only
+    // defined against the surfaces underneath, and light surfaces demand the
+    // colors.css daylight treatment — a darkened ring hue at .85 clearing the
+    // ≥3:1 non-text floor, a lifted soft hue at .12 still carrying the
+    // derived text at AA. Dark schemes ship the dark-block bytes unchanged
+    // (.14/.55 on the raw hue), so the 1-argument contract is untouched.
+    '--accent-soft':
+      scheme === 'light' ? rgba(lightenToLightSoftAA(rgb, mustParse(text)), LIGHT_SOFT_ALPHA) : rgba(rgb, 0.14),
+    '--accent-ring': scheme === 'light' ? rgba(darkenToLightRingFloor(rgb), LIGHT_RING_ALPHA) : rgba(rgb, 0.55),
+    '--accent-text': text,
     '--accent-contrast': contrast,
   };
 }

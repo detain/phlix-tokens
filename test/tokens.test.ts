@@ -813,7 +813,11 @@ describe('deriveAccentVars / accent helpers', () => {
         `derived amber on ${s}`,
       ).toBeGreaterThanOrEqual(4.5);
     }
-    expect(amber['--accent']).toBe('#f5a524'); // the fill roles stay scheme-independent
+    // The FILL roles (--accent/hover/active) stay scheme-independent; the two
+    // translucent WASH roles are not fills — their bytes are defined against
+    // the surfaces underneath and follow the scheme law (phlix-tokens-002,
+    // pinned by its it() below and measured in the contrast describe).
+    expect(amber['--accent']).toBe('#f5a524');
     // Hues that already clear AA are returned byte-identical (no-op darkening):
     expect((deriveAccentVars('#924d10', 'light') as Record<string, string>)['--accent-text']).toBe('#924d10');
     expect((deriveAccentVars('#000000', 'light') as Record<string, string>)['--accent-text']).toBe('#000000');
@@ -824,6 +828,73 @@ describe('deriveAccentVars / accent helpers', () => {
         expect(
           contrastRatio(d['--accent-text'] ?? '', daylight[s] ?? ''),
           `${h} derived on ${s}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  // phlix-tokens-002: the two translucent WASH roles join the text role under
+  // the scheme law. The colors.css daylight block ships amber-800 @ .85 as its
+  // focus ring and amber-300 @ .12 as its soft wash (the S-tokens-03 AA lift);
+  // the derived path shipped the dark-block treatment — raw hue at .55/.14 —
+  // for every scheme, which over the light surfaces measures 1.27–1.48:1 for
+  // the default amber ring: a focus ring you cannot see. The light branch now
+  // walks the hue to the same laws the static block's comment asserts.
+  it('derives scheme-aware light ring/soft washes honoring the ≥3:1 focus-ring law (phlix-tokens-002)', () => {
+    const daylight = resolveTheme('daylight');
+    const surfaces = ['--bg', '--surface', '--surface-2', '--surface-3'] as const;
+    const amber = deriveAccentVars('#f5a524', 'light') as Record<string, string>;
+    // Golden bytes: the ring walk darkens amber to #916115 (5 × 10% passes) at
+    // daylight's .85 ring alpha; the soft walk lifts the wash hue to #f8c066
+    // (6 × 5% steps) at .12 so the derived text still clears AA through it.
+    expect(amber['--accent-ring']).toBe('rgba(145, 97, 21, 0.85)');
+    expect(amber['--accent-soft']).toBe('rgba(248, 192, 102, 0.12)');
+    for (const s of surfaces) {
+      expect(
+        contrastRatio(compositeOver(amber['--accent-ring'] ?? '', daylight[s] ?? ''), daylight[s] ?? ''),
+        `derived amber ring over ${s}`,
+      ).toBeGreaterThanOrEqual(3);
+      expect(
+        contrastRatio(amber['--accent-text'] ?? '', compositeOver(amber['--accent-soft'] ?? '', daylight[s] ?? '')),
+        `derived amber text on soft over ${s}`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+    // The FILL roles stay scheme-independent (the pin at the scheme-text test
+    // — narrowed in this commit to say exactly that): only the washes move.
+    expect(amber['--accent']).toBe('#f5a524');
+    expect(amber['--accent-hover']).toBe(deriveAccentVars('#f5a524')?.['--accent-hover']);
+    expect(amber['--accent-active']).toBe(deriveAccentVars('#f5a524')?.['--accent-active']);
+    // Hues that already clear the floor ship their own hue unchanged — the
+    // walk is a floor, not a re-cut. #924d10 IS daylight's static ring hue
+    // (amber-800): reached from amber in 5 passes, returned in 0.
+    expect(deriveAccentVars('#924d10', 'light')?.['--accent-ring']).toBe('rgba(146, 77, 16, 0.85)');
+    expect(deriveAccentVars('#000000', 'light')?.['--accent-ring']).toBe('rgba(0, 0, 0, 0.85)');
+    // Pure white is the measured worst case: 9 passes to #636363.
+    expect(deriveAccentVars('#ffffff', 'light')?.['--accent-ring']).toBe('rgba(99, 99, 99, 0.85)');
+    // A raw wash already carrying the derived text clears at zero lift:
+    expect(deriveAccentVars('#000000', 'light')?.['--accent-soft']).toBe('rgba(0, 0, 0, 0.12)');
+    expect(deriveAccentVars('#ffffff', 'light')?.['--accent-soft']).toBe('rgba(255, 255, 255, 0.12)');
+    // The dark scheme ships the dark-block bytes untouched — every 1-argument
+    // caller keeps its old contract (the shape pins above at :598/:602).
+    const dark = deriveAccentVars('#f5a524') as Record<string, string>;
+    expect(dark['--accent-ring']).toBe('rgba(245, 165, 36, 0.55)');
+    expect(dark['--accent-soft']).toBe('rgba(245, 165, 36, 0.14)');
+    // Roster: every hue the neighbouring tests exercise, both laws, all four
+    // light surfaces — including the convicted mid-tones and the straddler set.
+    for (const hex of [
+      '#f5a524', '#e8a33d', '#61c073', '#5aa9d6', '#ef5e57', '#924d10',
+      '#ffffff', '#ffedcc', '#c7d6ff', '#e8dcc6', '#2a1804', '#000000',
+      '#101010', '#3366ff', '#737373', '#777777', '#8c8c8c', '#9f6060',
+    ]) {
+      const d = deriveAccentVars(hex, 'light') as Record<string, string>;
+      for (const s of surfaces) {
+        expect(
+          contrastRatio(compositeOver(d['--accent-ring'] ?? '', daylight[s] ?? ''), daylight[s] ?? ''),
+          `${hex} derived ring over ${s}`,
+        ).toBeGreaterThanOrEqual(3);
+        expect(
+          contrastRatio(d['--accent-text'] ?? '', compositeOver(d['--accent-soft'] ?? '', daylight[s] ?? '')),
+          `${hex} derived text on soft over ${s}`,
         ).toBeGreaterThanOrEqual(4.5);
       }
     }
@@ -1082,6 +1153,10 @@ describe('overlay scrim pair (PLATE-12u, un-gates S-ui-design-42)', () => {
 // theme's --accent-ring composites to ≥3:1 over its own four surfaces
 // (≥3:1 non-text floor, its all-theme it() below; S-tokens-04 retired the
 // old daylight-only pin that left the dark rings ratio-uncovered).
+// Extended 2026-12-27 under S-tokens-02 (phlix-tokens-002): the ring/soft
+// guards gained a derived leg — every hue run through
+// deriveAccentVars(hex, 'light') must hold the ring ≥3:1 and the
+// text-through-soft AA pair on all four daylight surfaces.
 // --text-faint measures 1.88–2.29:1 — it is NOT an AA pair: it is pinned with
 // deliberately-inverted assertions (ghost-tier by law; see its it() and the
 // README's decorative-only declaration).
@@ -1271,6 +1346,68 @@ describe('contrast', () => {
         ).toBeGreaterThanOrEqual(3);
       }
     }
+  });
+
+  // phlix-tokens-002: the ring-composite guard above, extended to the DERIVED
+  // values per scheme. The static themes' bytes were measured; the picker's
+  // light-scheme output was not — the exact gap that let a 1.27:1 "focus ring"
+  // ship over daylight --surface-3. Every hue on the wheel goes through
+  // deriveAccentVars(hex, 'light') and must hold BOTH wash laws on all four
+  // daylight surfaces: the ring ≥3:1 on its composite (SC 1.4.11 non-text
+  // floor), and --accent-text ≥4.5:1 through the soft wash (the S-tokens-03
+  // pair law). The walks stop at LIGHT_TEXT_REFERENCE (surface-3, the darkest
+  // light surface); a dark foreground's ratio only rises as the background
+  // lightens, so the legs asserted here from the stop condition outward are
+  // the binding ones. Same density as the phlix-tokens-001 ink sweep.
+  it('hue sweep: every derived light ring clears 3:1 and every derived light soft carries its text to AA (phlix-tokens-002)', () => {
+    // Widened (same plumbing as the static guards): the key loop below
+    // indexes with plain strings.
+    const daylight: Record<string, string> = resolveTheme('daylight');
+    let swept = 0;
+    let ringWalked = 0;
+    let ringUnmoved = 0;
+    let softLifted = 0;
+    let softUnmoved = 0;
+    for (let h = 0; h < 360; h += 5) {
+      for (const s of [0, 0.25, 0.5, 0.75, 1]) {
+        for (const l of [0.1, 0.2, 0.3, 0.4, 0.45, 0.5, 0.55, 0.6, 0.7, 0.8, 0.9]) {
+          const hex = hslToHex(h, s, l);
+          const d = deriveAccentVars(hex, 'light') as Record<string, string>;
+          for (const key of ['--bg', '--surface', '--surface-2', '--surface-3']) {
+            const surf = daylight[key] ?? '';
+            expect(
+              contrastRatio(compositeOver(d['--accent-ring'] ?? '', surf), surf),
+              `derived ${hex} ring over ${key}`,
+            ).toBeGreaterThanOrEqual(3);
+            expect(
+              contrastRatio(d['--accent-text'] ?? '', compositeOver(d['--accent-soft'] ?? '', surf)),
+              `derived ${hex} text on soft over ${key}`,
+            ).toBeGreaterThanOrEqual(4.5);
+          }
+          swept++;
+          // Both arms of each walk must be live — a law that never moves a
+          // byte is a dead branch, not a guard.
+          const raw = parseHex(hex);
+          if (!raw) throw new Error(`sweep generated an unparseable hex: ${hex}`);
+          if (d['--accent-ring'] === rgba(raw, 0.85)) ringUnmoved++;
+          else ringWalked++;
+          if (d['--accent-soft'] === rgba(raw, 0.12)) softUnmoved++;
+          else softLifted++;
+        }
+      }
+    }
+    expect(swept).toBe(360 / 5 * 5 * 11);
+    expect(ringWalked).toBeGreaterThan(0);
+    expect(ringUnmoved).toBeGreaterThan(0);
+    expect(softLifted).toBeGreaterThan(0);
+    expect(softUnmoved).toBeGreaterThan(0);
+    // The counts are the law's shape: most swept hues sit above the ring
+    // floor's binding point and must walk (2,484 of 3,960 move; the 1,476
+    // unmoved are the dark/mid hues colors.css already treats correctly),
+    // while the soft wash needs a lift on the paler half (1,573 lifted).
+    // Rotate these with the walk steps and the ±5% lift size.
+    expect(ringWalked).toBeGreaterThan(ringUnmoved);
+    expect(softUnmoved).toBeGreaterThan(softLifted);
   });
 
   it('pins --text-faint below 3:1 as the decorative-only tripwire (LW-074)', () => {
