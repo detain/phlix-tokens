@@ -93,7 +93,12 @@ this range.
 A full generated enumeration — every custom property with its resolved value
 (theme- and density-keyed families side by side) — lives in
 [`docs/token-reference.md`](./docs/token-reference.md); rebuild it with
-`npm run generate:reference`.
+`npm run generate:reference`. The doc ends with the static **accent
+derivation law** appendix: the six-key `--accent*` block law every plugin
+theme hand-copies (with the drifted alpha inventory and the daylight
+exception) and the theme-id × web-accent × terminal-accent cross-surface
+table — that section is the pin target a theme repo's follow-up test asserts
+its block against.
 
 Import the self-contained stylesheet once at app entry. It declares the token
 custom properties scoped to `:root` and the `[data-theme=…]` / `[data-density=…]`

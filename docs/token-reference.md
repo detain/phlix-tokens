@@ -4,7 +4,8 @@
      Law:     sections follow the generated map's canonical family order (identical to
               dist/tokens.json key order); rows preserve declaration order within each
               source block; theme- and density-keyed families collapse to one row per
-              token, columns in canonical order. -->
+              token, columns in canonical order; the accent-derivation-law appendix at
+              the end is static text maintained in the renderer. -->
 
 # Token reference
 
@@ -344,3 +345,105 @@ _From `src/css/typography.css` — both `--text-*` families live here: type SIZE
 | `--leading-snug` | `1.3` |
 | `--leading-normal` | `1.55` |
 | `--leading-relaxed` | `1.7` |
+## Accent derivation law — the six-key `--accent*` block
+
+_Static appendix maintained beside this renderer (`scripts/lib/token-reference.mjs`),
+not rendered from the token map. It states the law `deriveAccentVars` (`src/accent.ts`)
+implements and gives theme repos a pin target for their hand-copied blocks._
+
+The server's `ThemeTokenAllowlist` publishes exactly six `--accent*` names —
+`--accent`, `--accent-hover`, `--accent-active`, `--accent-soft`, `--accent-ring`,
+`--accent-text` — and every ui-theme plugin hand-copies that six-key block. The
+package derives the same six from a single hue via `deriveAccentVars(hex, scheme?)`,
+plus a seventh package-only role (`--accent-contrast`, the ink laid on the accent
+fill). Nothing cross-repo checks a plugin's copy against this law — this section is
+the pin target a theme-repo follow-up test asserts its block against.
+
+### The dark-scheme law (what the plugin blocks copy)
+
+| role | derivation | alpha / amount |
+| --- | --- | --- |
+| `--accent` | the hue itself, normalized to `#rrggbb` | — |
+| `--accent-hover` | `lighten(hue, 0.12)` — mix 12% white into the hue | 0.12 |
+| `--accent-active` | `darken(hue, 0.12)` — mix 12% black into the hue | 0.12 |
+| `--accent-soft` | `rgba(hue, 0.14)` — the raw hue as a background wash | 0.14 |
+| `--accent-ring` | `rgba(hue, 0.55)` — the raw hue as the focus ring | 0.55 |
+| `--accent-text` | the hue itself (AA on the theme's dark surfaces) | — |
+| `--accent-contrast` (package-only) | ink picked across the whole ramp from `#2a1804` / `#fff8ec`, else the higher worst case of `#fff` / `#000` | — |
+
+Worked example, the package's own amber `#f5a524`: derived hover `#f6b03e`, active
+`#d89120`, soft `rgba(245, 165, 36, 0.14)`, ring `rgba(245, 165, 36, 0.55)`, text
+`#f5a524`, contrast `#2a1804`. The static nocturne block ships the discrete ramp
+steps `#fbab36` / `#d98209` for hover/active — the derived fill pair is the
+continuous approximation of that ramp (`src/accent.ts`, same as the picker path).
+
+### The daylight exception (light scheme)
+
+`THEME_SCHEMES` routes `daylight` through a second branch; `nocturne`, `midnight`
+and every dark plugin theme stay on the law above. On light surfaces the raw hue
+measures only 1.82–2.01:1 as text, so three roles change (the dark-hue
+`--accent-text` law is the exception the daylight block had to make):
+
+| role | light-scheme law | alpha | daylight static bytes |
+| --- | --- | --- | --- |
+| `--accent-text` | darken the hue in 10% steps until it clears AA (≥ 4.5:1) against `LIGHT_TEXT_REFERENCE` `#e8dcc6` (daylight `--surface-3`, the darkest shipped light background) | — | `#924d10` (amber-800) |
+| `--accent-ring` | darken the hue until `rgba(hue, 0.85)` composites to ≥ 3:1 (WCAG 2.1 non-text) on the same reference | 0.85 | `rgba(146, 77, 16, 0.85)` |
+| `--accent-soft` | lift the hue toward white in 5% steps until the derived text still clears AA painted through the wash | 0.12 | `rgba(255, 191, 92, 0.12)` |
+
+The fill roles (`--accent`, `--accent-hover`, `--accent-active`) stay
+scheme-independent. Amber on the light branch derives text `#825813`, ring
+`rgba(145, 97, 21, 0.85)`, soft `rgba(248, 192, 102, 0.12)` — the continuous form
+of the static daylight bytes above.
+
+### Package values vs the drifted plugin copies
+
+The package law is soft `0.14` / ring `0.55` (dark scheme). Every ui-theme plugin
+hand-mints its own six-key block; measured 2026-12-27 from each repo's
+`providedThemes()`, none matches both alphas:
+
+| theme-id | `--accent` | soft α | ring α | drift vs 0.14 / 0.55 |
+| --- | --- | --- | --- | --- |
+| arctic-jade | `#00e5c0` | 0.12 | 0.55 | soft |
+| emerald-abyss | `#2dd4a8` | 0.15 | 0.50 | both |
+| jade | `#50c878` | 0.15 | 0.55 | soft; ring painted from the hover hue, not the accent hue |
+| mystic-jade | `#2dd4bf` | 0.12 | 0.60 | both (ring lifted to clear its 3:1 adjacency law) |
+| obsidian-flame | `#ff6b35` | 0.12 | 0.65 | both |
+| phantom-mint | `#00e5a0` | 0.12 | 0.55 | soft |
+| phantom-violet | `#a78bfa` | 0.12 | 0.70 | both |
+| sample-theme | `#6ea8fe` | 0.14 | 0.65 | ring |
+| spectral-dusk | `#00e5cc` | 0.12 | 0.45 | both |
+| void-bloom | `#ff6b6b` | 0.15 | 0.70 | both |
+| volcanic-ember | `#ff6b4a` | 0.14 | 0.70 | ring |
+
+The fill roles drift too — arctic-jade ships hover `#33edd2` where the law derives
+`#1fe8c8` from its hue, and mystic-jade's `--accent-text` `#5eead4` is its hover
+step, not the hue. Each of these repos carries its own `tests/TokenContrastTest.php
+AA legs (accent-text on its grounds, ink on its fill, ring adjacency), so the
+unchecked gap is not legibility but grammar: no theme test asserts its block
+equals the block this law derives for its hue. That assertion is the follow-up
+this section exists to enable; a deliberate deviation (mystic's ring alpha) should
+say so beside the pin.
+
+### Cross-surface table: theme-id × web accent × terminal accent
+
+| theme-id | web `--accent` | console terminal accent | pinned by |
+| --- | --- | --- | --- |
+| nocturne | `#f5a524` | — (null: terminal default) | `test/themes-vocabulary.test.mjs` pins the id set three ways |
+| daylight | `#f5a524` | `#005f87` | console `src/Ui/Theme.php` preset; `ThemePaletteSoleSourceTest` fences its hexes |
+| midnight | `#f5a524` | `#5fafff` | idem |
+| plugin themes | each theme's own hue | — (no console preset) | the console vocabulary is the three built-ins only |
+
+The terminal hexes are hand-tuned for terminal surfaces — a different medium with
+its own legibility math — deliberately divergent from the web accent and never to
+be diffed against this package (README → adoption: "Ids in lockstep; values
+deliberately divergent"). This table exists so a future consumer does not re-audit
+that divergence as drift (tokens-036, measured 2026-12-27).
+
+### `deriveAccentBlock(hex)` JSON fixture — DECLINED-for-now
+
+tokens-042's alternative fix — publish a derived fixture (or a `deriveAccentBlock`
+export) alongside `tokens.generated.json` so theme tests could pin against a
+machine-read artifact instead of this prose — is recorded as DECLINED for this
+cut: an artifact addition moves `dist`, the frozen-surface class that forces the
+tag re-cut and the consumer re-pin wave (README → Install). Kept as the next-cut
+option; the law above is the interim pin target.
